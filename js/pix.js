@@ -1,7 +1,7 @@
 // 픽셀 아이콘: 글자 한 칸 = 픽셀 한 칸. 이모지 대신 이걸 쓴다.
 const C = {
   k: '#2b2b2b', p: '#f7a8c8', P: '#e57aa8', w: '#ffffff', y: '#ffd76a', Y: '#f0b340', o: '#ff9a6b',
-  g: '#8fd19e', G: '#5fae73', b: '#c49a7a', l: '#f7c6d6', L: '#e27fa5', s: '#bcd0f2', n: '#7d6cc0', d: '#c9c1c4', D: '#8d8589',
+  g: '#8fd19e', G: '#5fae73', b: '#c49a7a', l: '#f7c6d6', L: '#e27fa5', s: '#bcd0f2', n: '#7d6cc0', d: '#c9c1c4', v: '#7ccf3a', D: '#8d8589',
 };
 const B = {
   home: ['....k....', '...kpk...', '..kpppk..', '.kpppppk.', 'kkpppppkk', '.kwwwwwk.', '.kwwkkwk.', '.kwwkkwk.', '.kkkkkkk.'],
@@ -24,6 +24,7 @@ const B = {
   run: ['...kk.', '...kk.', '.kkk..', 'k.kkk.', '..k..k', '.k.k..', 'k...k.'],
   close: ['k...k', '.k.k.', '..k..', '.k.k.', 'k...k'],
   sprout0: ['.....', '.g.g.', '..g..', '..g..'],
+  owl: ['.k.....k.', 'kvk...kvk', 'kvvkkkvvk', 'kvwwvwwvk', 'kvwkvwkvk', 'kvwwywwvk', 'kvvvovvvk', '.kvvvvvk.', '..kkkkk..'],
   drop: ['...k...', '..ksk..', '.kssk..', 'kssssk.', 'kswsssk', 'kswsssk', '.kssk.k', '..kkk..'],
   nophone: ['.kkkkk..', '.kwwwkP.', '.kwwwPk.', '.kwwPwk.', '.kwPwwk.', '.kPwwwk.', 'Pkkkkk..'],
   book: ['kkkk.kkkk', 'kppkkkwwk', 'kppkkwwwk', 'kppkkwwwk', 'kppkkwwwk', 'kkkkkkkkk'],
