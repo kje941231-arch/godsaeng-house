@@ -388,7 +388,8 @@ function openDay(ds) {
     const ps = St.plansOn(ds), gs = St.goalsOn(ds);
     return `<h2>${dlabel(ds)}</h2>
       ${gs.map(g => `<div class="warnline">${pix('trophy')} ${esc(g)} 마감일이에요</div>`).join('')}
-      ${ps.map(p => `<div class="mini"><span class="grow">${planText(p)}</span><button class="muted" data-delplan="${p.id}">✕</button></div>`).join('') || '<p class="muted">아직 약속이 없어요</p>'}
+      ${ps.map(p => `<div class="mini"><span class="grow">${planText(p)}${p.day !== ds ? ` <small class="muted">(${dlabel(p.day)} 시작)</small>` : ''}</span>
+        <label class="btn line movebtn">옮기기<input type="date" data-moveplan="${p.id}" value="${p.day}"></label><button class="muted" data-delplan="${p.id}">✕</button></div>`).join('') || '<p class="muted">아직 약속이 없어요</p>'}
       <div class="pform">
         <input class="txt" id="pTitle" placeholder="약속 (예: 지수 저녁)">
         <div class="row"><input class="txt" id="pTime" type="time" style="width:45%"><input class="txt" id="pPlace" placeholder="장소"></div>
@@ -410,6 +411,14 @@ function openDay(ds) {
       m.remove(); render();
     };
     $('#pLen', m).onchange = e => { $('#pEnd', m).style.display = e.target.value === 'x' ? '' : 'none'; };
+    m.querySelectorAll('[data-moveplan]').forEach(inp => { inp.onclick = () => { try { inp.showPicker(); } catch (e) { /* 지원 안 하면 기본 동작 */ } }; });
+    m.querySelectorAll('[data-moveplan]').forEach(inp => inp.onchange = () => {
+      if (!inp.value) return;
+      St.movePlan(Number(inp.dataset.moveplan), inp.value);
+      const clash = St.plansOn(inp.value).length > 1 || St.goalsOn(inp.value).length;
+      toast(`${dlabel(inp.value)}로 옮겼어요${clash ? ' · 그날 다른 일정이 있어요' : ''}`);
+      planMonth = inp.value.slice(0, 7); m.remove(); render();
+    });
     m.querySelectorAll('[data-delplan]').forEach(b => b.onclick = () => { St.removePlan(Number(b.dataset.delplan)); $('#pBody', m).innerHTML = draw(); bind(); });
   };
   bind();

@@ -270,3 +270,8 @@ export function goalsOn(day) {
   for (const q of MAIN) for (const s of q.steps) { const st = stepState(q.id, s.id); if (!st.done && st.due === day) out.push(`${q.name} · ${s.name}`); }
   return out;
 }
+export function movePlan(id, newDay) {
+  const p = (S.plans || []).find(x => x.id === id); if (!p) return;
+  if (p.end) p.end = addDays(newDay, dayDiff(p.day, p.end));
+  p.day = newDay; save();
+}

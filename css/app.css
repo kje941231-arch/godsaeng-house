@@ -331,3 +331,5 @@ details.q[open] > summary { background: var(--panel-pink); }
 .tabs > div { gap: 8px; padding: 0 12px; }
 .pd .t.trip { background: var(--pink); color: var(--ink); margin: 0 -3px; padding: 0 2px; }
 .pd .t.cont { min-height: 10px; }
+.movebtn { position: relative; overflow: hidden; font-size: 11px; padding: 0 6px; }
+.movebtn input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
