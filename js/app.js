@@ -1,0 +1,691 @@
+// 갓생 하우스 화면
+import * as D from './data.js';
+import * as St from './state.js';
+import { pix } from './pix.js';
+
+const $ = (sel, el = document) => el.querySelector(sel);
+const app = $('#app');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const won = n => n.toLocaleString('ko-KR');
+const roomName = id => D.ROOMS.find(r => r.id === id)?.name || '';
+const st = () => St.S; // replaceState 뒤에도 최신 상태를 쓰기 위해
+
+let tab = 'home';
+let roomId = 'living';
+let dayView = 'today';
+let growTab = 'cal';
+let calMonth = St.today().slice(0, 7);
+
+// ---------- 공통 ----------
+function vibrate() { if (st().settings.vibe && navigator.vibrate) navigator.vibrate(25); }
+function toast(msg) {
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 2200);
+}
+function modal(html, onClose) {
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="box2"><div class="winbar"><span>알림</span><button data-close aria-label="닫기">${pix('close', 2)}</button></div><div class="winbody">${html}</div></div>`;
+  m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) { m.remove(); onClose && onClose(); } });
+  document.body.appendChild(m); return m;
+}
+function floatText(text) {
+  if (tab !== 'home') return;
+  const el = document.createElement('div'); el.className = 'float'; el.textContent = text;
+  const a = room.avatar; el.style.left = a.style.left ? `calc(${a.style.left} + 12%)` : '50%';
+  el.style.bottom = '55%'; room.el.appendChild(el); setTimeout(() => el.remove(), 1100);
+}
+
+// 레벨이 오르면 축하 창
+function afterReward(xp) {
+  vibrate();
+  if (xp) floatText(`+${xp} XP`);
+  const lv = St.level();
+  if (lv > st().seenLv) {
+    const items = [];
+    for (let l = st().seenLv + 1; l <= lv; l++) items.push(...St.unlockedAt(l));
+    st().seenLv = lv; St.save();
+    modal(`<div class="big">${pix('star', 6)}</div><h2>LV.${lv}</h2>
+      <p class="muted">${items.length ? '상점에 새 물건이 열렸어요' : '꾸준함이 쌓이고 있어요'}</p>
+      ${items.map(i => `<div>${esc(i.name)}</div>`).join('')}
+      <p><button class="btn" data-close>좋아요</button></p>`);
+  }
+  for (const r of D.STAT_ROOMS) {
+    const rl = St.roomLevel(r.id);
+    if (rl > (st().seenRoomLv[r.id] || 1)) { st().seenRoomLv[r.id] = rl; St.save(); toast(`${r.name} Lv.${rl}로 올랐어요`); }
+  }
+}
+
+// ---------- 상단 줄 ----------
+function topBar() {
+  const xp = St.totalXp(), si = St.streakInfo();
+  return `<div class="top">
+    <span class="lv">LV.${St.level(xp)}</span>
+    <div class="xpbar" title="${xp % D.XP_PER_LV} / ${D.XP_PER_LV} XP"><i style="width:${St.lvProgress(xp) * 100}%"></i></div>
+    <span class="stat">${pix('fire')}<b>${si.streak}</b></span>
+    <span class="stat">${pix('ticket')}<b>${si.tickets}</b></span>
+    <span class="stat">${pix('coin')}<b>${won(St.coins())}</b></span>
+  </div>`;
+}
+
+// ---------- 방 (화면을 다시 그려도 아바타가 이어서 움직이도록 따로 둔다) ----------
+const pct = v => `${(v / 228) * 100}%`;
+const room = {
+  el: null, avatar: null, pet: null, pos: { x: 114, y: 214 }, busy: false, shower: false, wanderT: null,
+  build() {
+    this.el = document.createElement('div'); this.el.className = 'room';
+    this.el.addEventListener('click', e => this.onTap(e));
+    this.avatar = document.createElement('div'); this.avatar.className = 'avatar';
+    this.avatar.innerHTML = '<div class="body"><img class="px me" alt=""></div>';
+    this.avatar.style.width = pct(D.AV.w * D.AV.scale);
+    this.pet = document.createElement('div'); this.pet.className = 'pet';
+    this.pet.addEventListener('click', e => { e.stopPropagation(); const w = St.wordOfDay(D.WORDS); this.say(); toast(`${w[0]} (${w[1]}) · ${w[2]}`); });
+    const [x0, y0] = this.free(114, 214); this.pos = { x: x0, y: y0 };
+    this.place(true);
+    // 혼자 돌아다니지 않는다 (탭한 곳으로만 이동)
+  },
+  cheer(text) {
+    if (tab !== 'home' || !this.avatar) return;
+    const b = this.avatar.querySelector('.body'); b.classList.remove('jump'); void b.offsetWidth; b.classList.add('jump');
+    if (this.bubble) { this.say(text || D.CHEER[Math.floor(Math.random() * D.CHEER.length)]); }
+  },
+  say(text) {
+    const b = this.bubble; if (!b) return;
+    b.textContent = text || St.wordOfDay(D.WORDS)[0]; b.style.display = '';
+    clearTimeout(this.sayT); this.sayT = setTimeout(() => { b.style.display = 'none'; }, 3500);
+  },
+  outfitImg() {
+    if (this.shower && roomId === 'bath') return D.SHOWER_OUTFIT;
+    return (D.OUTFITS.find(o => o.id === st().outfit) || D.OUTFITS[0]).img;
+  },
+  draw() {
+    const r = D.ROOMS.find(x => x.id === roomId);
+    const el = this.el; el.innerHTML = '';
+    el.insertAdjacentHTML('beforeend', `<img class="bg px" src="${r.img}" alt="${r.name}">`);
+    // 가구
+    for (const f of D.FURNITURE[roomId] || []) {
+      if (D.SHOP_FURN_IDS.has(f.id) && !St.owns(f.id)) continue;
+      if (f.hideIf && St.owns(f.hideIf)) continue;
+      const up = D.SHOP.find(s => s.replaces === f.id && St.owns(s.id));
+      const src = up ? UPGRADE_IMG[up.id] : (f.closed ? f.imgClosed : f.img);
+      const o = document.createElement('div'); o.className = 'obj' + (f.act ? ' tap' : '');
+      Object.assign(o.style, { left: pct(f.x - f.w / 2), bottom: pct(228 - f.y), width: pct(f.w), zIndex: f.flat ? 1 : f.on ? (D.FURNITURE[roomId].find(p => p.id === f.on)?.y || f.y) + 1 : f.y });
+      o.innerHTML = `<img class="px" src="${src}" alt="" onerror="this.parentNode.remove()">`;
+      if (f.act) o.addEventListener('click', e => { e.stopPropagation(); this.action(f, o); });
+      el.appendChild(o);
+    }
+    this.extras(el);
+    this.mess(el);
+    // 아바타와 펫
+    this.avatar.querySelector('.me').src = this.outfitImg();
+    el.appendChild(this.avatar);
+    this.drawAcc();
+    if (st().pet) {
+      const p = D.PETS.find(x => x.id === st().pet);
+      this.pet.innerHTML = `<img class="px" src="${p.img}" alt="${p.name}">`;
+      const im = this.pet.firstChild; im.onload = () => { if (!this.pet.dataset.w) this.pet.style.width = pct(im.naturalWidth); };
+      el.appendChild(this.pet); this.placePet();
+    }
+    // 펫이 말하는 오늘의 단어
+    if (st().pet) {
+      const b = document.createElement('div'); b.className = 'bubble'; b.style.display = 'none';
+      el.appendChild(b); this.bubble = b; this.placePet();
+      if (this.lastRoom !== roomId) { this.lastRoom = roomId; this.say(); }
+    }
+  },
+  // 못 채운 날이 이어지면 방이 어질러진다. 오늘 3개 채우면 사라짐.
+  mess(el) {
+    const lv = St.messLevel(); if (!lv || !D.ROOMS.find(r => r.id === roomId).stat) return;
+    const spots = [['dust', 40, 200, 28], ['paper', 150, 190, 18], ['dust', 196, 214, 26], ['sock', 92, 216, 15], ['can', 176, 182, 14], ['dust', 120, 186, 22], ['paper', 30, 216, 18]];
+    spots.slice(0, [0, 2, 4, 7][lv]).forEach(([n, x, y, w]) => {
+      const o = document.createElement('div'); o.className = 'clutter';
+      Object.assign(o.style, { left: pct(x - w / 2), bottom: pct(228 - y), width: pct(w), zIndex: y });
+      o.innerHTML = pix(n, 1); o.addEventListener('click', e => { e.stopPropagation(); toast('오늘 일일 퀘스트 3개 하면 치워져요'); });
+      el.appendChild(o);
+    });
+    if (lv >= 3) el.insertAdjacentHTML('beforeend', '<div class="gloom"></div>');
+    if (this.lastMess !== roomId) { this.lastMess = roomId; setTimeout(() => this.say(lv >= 2 ? `${lv}일째 방치…` : '어제 못 했지?'), 300); }
+  },
+  // 1년의 증거: 작업 액자, 저축 나무, 업적 소품
+  extras(el) {
+    if (roomId === 'work') {
+      const slots = [[78, 26], [98, 26], [118, 26], [78, 46], [98, 46], [118, 46]];
+      st().frames.slice(-6).forEach((src, i) => {
+        const [x, y] = slots[i]; const im = document.createElement('img'); im.className = 'frameimg'; im.src = src;
+        Object.assign(im.style, { left: pct(x), top: pct(y), width: pct(16), zIndex: 2 }); el.appendChild(im);
+      });
+    }
+    if (roomId === 'living') {
+      const stage = St.treeStage();
+      const t = document.createElement('div'); t.className = 'trophy';
+      Object.assign(t.style, { left: pct(10), bottom: pct(228 - 200), zIndex: 150 });
+      t.innerHTML = pix('grow', 2 + stage); t.title = `저축 나무 ${stage}단계`; el.appendChild(t);
+    }
+    const spots = { badge: ['work', 196, 150], cert: ['work', 178, 150], camera: ['work', 160, 150], key: ['living', 190, 70], shoes: ['bed', 190, 140] };
+    for (const tr of St.trophies()) {
+      const s = spots[tr]; if (!s || s[0] !== roomId) continue;
+      const t = document.createElement('div'); t.className = 'trophy';
+      t.textContent = { badge: '🪪', cert: '📜', camera: '📷', key: '🔑', shoes: '👟' }[tr];
+      Object.assign(t.style, { left: pct(s[1]), top: pct(s[2]), zIndex: 3 }); el.appendChild(t);
+    }
+  },
+  drawAcc() {
+    this.avatar.querySelectorAll('.acc').forEach(a => a.remove());
+    if (this.shower && roomId === 'bath') return;
+    for (const id of Object.values(st().equip)) {
+      const it = D.SHOP.find(s => s.id === id); if (!it || !it.img) continue;
+      const a = document.createElement('img'); a.className = 'acc px'; a.src = it.img; a.alt = '';
+      const o = (D.OUTFITS.find(x => x.id === st().outfit) || D.OUTFITS[0]).off;
+      a.style.left = `${(it.at[0] + o[0]) * D.AV.k / D.AV.w * 100}%`; a.style.top = `${(it.at[1] + o[1]) * D.AV.k / D.AV.h * 100}%`;
+      a.onload = () => { a.style.width = `${a.naturalWidth * D.AV.k / D.AV.w * 100}%`; };
+      this.avatar.querySelector('.body').appendChild(a);
+    }
+  },
+  place(instant) {
+    const a = this.avatar;
+    if (instant) a.style.transition = 'none';
+    a.style.left = pct(this.pos.x - D.AV.w * D.AV.scale / 2); a.style.bottom = pct(228 - this.pos.y - 2 * D.AV.k * D.AV.scale); a.style.zIndex = Math.round(this.pos.y) + 1;
+    if (instant) requestAnimationFrame(() => { a.style.transition = ''; });
+    this.placePet();
+  },
+  placePet() {
+    if (!st().pet) return;
+    const right = this.pos.x < 160; this.pet.classList.toggle('flip', !right); const [px, py] = this.free(right ? this.pos.x + 38 : this.pos.x - 38, Math.min(222, this.pos.y + 4));
+    Object.assign(this.pet.style, { left: pct(px - 13), bottom: pct(228 - py), zIndex: Math.round(py) + 1 });
+    if (this.bubble) Object.assign(this.bubble.style, { left: pct(px), bottom: pct(228 - py + 22), zIndex: 400 });
+  },
+  // 지금 방에 보이는 가구의 바닥 자리
+  blocks() {
+    return (D.FURNITURE[roomId] || []).filter(f => f.foot && !(D.SHOP_FURN_IDS.has(f.id) && !St.owns(f.id)) && !(f.hideIf && St.owns(f.hideIf)))
+      .map(f => ({ l: f.x - f.w / 2 - 6, r: f.x + f.w / 2 + 6, t: 0, b: f.y + 4 })); // 가구 뒤로는 못 감
+  },
+  free(x, y) {
+    const f = D.FLOOR;
+    for (let i = 0; i < 4; i++) {
+      const hit = this.blocks().find(k => x > k.l && x < k.r && y > k.t && y < k.b);
+      if (!hit) break;
+      if (hit.b + 2 <= f.bottom) y = hit.b + 2; // 가구 앞으로
+      else x = x < (hit.l + hit.r) / 2 ? hit.l - 2 : hit.r + 2; // 옆으로
+    }
+    return [Math.max(f.left + 20, Math.min(f.right - 20, x)), Math.max(f.top, Math.min(f.bottom, y))];
+  },
+  moveTo(x, y, done) {
+    const f = D.FLOOR;
+    x = Math.max(f.left + 20, Math.min(f.right - 20, x)); y = Math.max(f.top, Math.min(f.bottom, y));
+    [x, y] = this.free(x, y);
+    const a = this.avatar; a.classList.toggle('flip', x < this.pos.x);
+    a.classList.add('walk'); this.pos = { x, y }; this.place();
+    const p = D.PETS.find(v => v.id === st().pet), pim = this.pet.querySelector('img');
+    if (p && pim) { pim.src = p.walk; this.pet.classList.add('walk'); }
+    clearTimeout(this.walkT); this.walkT = setTimeout(() => { a.classList.remove('walk'); done && done(); }, 900);
+    clearTimeout(this.petT); this.petT = setTimeout(() => { if (p && pim) { pim.src = p.img; this.pet.classList.remove('walk'); } }, 1100);
+  },
+  onTap(e) {
+    if (this.busy) return;
+    const r = this.el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width * 228, y = (e.clientY - r.top) / r.height * 228;
+    if (y < D.FLOOR.top - 10) return;
+    this.moveTo(x, y);
+  },
+  wander() {
+    clearTimeout(this.wanderT);
+    this.wanderT = setTimeout(() => {
+      if (tab === 'home' && !this.busy && document.visibilityState === 'visible') {
+        const f = D.FLOOR; this.moveTo(f.left + 20 + Math.random() * (f.right - f.left - 40), f.top + Math.random() * (f.bottom - f.top));
+      }
+      this.wander();
+    }, 5000 + Math.random() * 6000);
+  },
+  // 화장실: 씻기, 볼일
+  action(f, o) {
+    if (this.busy) return; this.busy = true;
+    this.moveTo(f.x, f.y + 4, () => {
+      this.avatar.style.visibility = 'hidden';
+      o.querySelector('img').src = f.imgClosed;
+      const fx = document.createElement('div'); fx.className = 'steam';
+      fx.textContent = f.act === 'shower' ? '🫧' : '💧';
+      Object.assign(fx.style, { left: pct(f.x - 8), bottom: pct(228 - f.y + 70), zIndex: 500 }); this.el.appendChild(fx);
+      if (f.act === 'toilet') toast('쏴아~');
+      setTimeout(() => {
+        fx.remove(); o.querySelector('img').src = f.img;
+        if (f.act === 'shower') { this.shower = true; this.avatar.querySelector('.me').src = this.outfitImg(); this.drawAcc(); toast('개운해요'); }
+        this.avatar.style.visibility = ''; this.busy = false;
+        this.moveTo(f.x + (f.act === 'shower' ? 50 : -60), f.y + 4);
+      }, f.act === 'shower' ? 2600 : 1800);
+    });
+  },
+};
+const UPGRADE_IMG = {
+  fsofa: 'assets/furniture/상점_패브릭소파.png', hotelbed: 'assets/furniture/상점_호텔침구.png',
+  dchair: 'assets/furniture/상점_디자이너의자.png', pvanity: 'assets/furniture/상점_화장대세트.png',
+};
+
+// ---------- 홈 ----------
+function renderHome() {
+  const si = St.streakInfo();
+  const due = St.nearestDue();
+  const day = dayView === 'today' ? St.today() : St.yesterday();
+  const cnt = St.dailyCount(day);
+  const backupOld = !st().lastBackup || St.dayDiff(st().lastBackup, St.today()) >= 30;
+  let h = topBar();
+  if (si.canRestYesterday) h += `<div class="sec"><div class="banner warn"><span class="grow">어제 3개를 못 채웠어요. 휴식권으로 메울까요?</span><button class="btn soft" data-act="rest">휴식권 쓰기</button></div></div>`;
+  if (backupOld && St.dayDiff(st().start, St.today()) >= 30) h += `<div class="sec"><div class="banner warn"><span class="grow">백업한 지 30일이 넘었어요</span><button class="btn line" data-go="settings">백업하기</button></div></div>`;
+  h += isNight() ? nightCard() : focusCard();
+  h += `<div class="roomtabs">${D.ROOMS.map(r => `<button data-room="${r.id}" class="${r.id === roomId ? 'on' : ''}">${r.name}${r.stat ? ` <small>Lv.${St.roomLevel(r.id)}</small>` : ''}</button>`).join('')}</div>`;
+  const rr = D.ROOMS.find(x => x.id === roomId);
+  h += `<div class="sec"><div class="win"><div class="winbar"><span>${rr.name}${rr.stat ? ` · ${rr.stat} Lv.${St.roomLevel(rr.id)}` : ''}</span><span class="deco"><i></i><i></i><i></i></span></div><div id="roomSlot"></div></div>${roomCaption()}</div>`;
+  h += `<div class="sec"><div class="card">
+    <div class="tag">일일 퀘스트 ${cnt}/5</div>
+    <div class="row"><span class="grow"></span>
+      <div class="seg"><button data-day="yesterday" class="${dayView === 'yesterday' ? 'on' : ''}">어제</button><button data-day="today" class="${dayView === 'today' ? 'on' : ''}">오늘</button></div></div>
+    <div class="dots" style="margin:8px 0 2px">${[0, 1, 2, 3, 4].map(i => pix(i < cnt ? 'heart' : 'heart0', 3)).join('')}<span class="muted" style="margin-left:6px">${cnt >= 3 ? '달성한 날 ✓' : `${3 - cnt}개 더 하면 달성`}</span></div>
+    ${D.DAILY.map(q => {
+      const done = St.isDailyDone(day, q.id);
+      return `<div class="check ${done ? 'done' : ''}" data-daily="${q.id}"><div class="box">${done ? pix('check', 2) : ''}</div>
+        <div class="grow"><div class="name">${q.night ? pix('moon') + ' ' : ''}${esc(q.name)}</div><div class="meta">${roomName(q.room)} · ${D.DIFF[q.diff].label} · ${D.DIFF[q.diff].xp}XP</div></div></div>`;
+    }).join('')}
+  </div>
+  <div class="card excard"><div class="tag">운동 기록</div><div class="row"><span class="grow"></span><span class="muted">${exToday(day)}</span></div>
+    <div class="row" style="margin-top:8px">${D.EXERCISE.map(x => `<button class="btn line grow" data-ex="${x.id}">${x.label}<br><small class="muted">${D.DIFF[x.diff].xp}XP</small></button>`).join('')}</div>
+  </div></div>`;
+  app.innerHTML = h;
+  $('#roomSlot').appendChild(room.el);
+  room.draw();
+  if (!st().pet) choosePet(true);
+}
+// ---------- 오늘의 핵심 (아침·낮) / 오늘 정리 (밤) ----------
+const isNight = () => { const hr = new Date().getHours(); return hr >= 20 || hr < 4; };
+const dday = n => n > 0 ? `D-${n}` : n === 0 ? 'D-DAY' : `D+${-n}`;
+function paceLine() {
+  const p = St.paceOf('job');
+  if (!p) return '';
+  return p.late
+    ? `<div class="pace late">${pix('fire')} 이 속도면 늦어요 · ${esc(p.step.name)} ${Math.round(p.have * 100)}% (지금쯤 ${Math.round(p.need * 100)}%)</div>`
+    : `<div class="pace">${esc(p.step.name)} ${Math.round(p.have * 100)}% · ${dday(p.left)}</div>`;
+}
+function focusCard() {
+  const f = St.focusToday(), done = St.focusDoneToday(f), gap = St.focusGap(f);
+  const n = St.dayDiff(St.today(), St.focusDue(f)), cnt = St.focusCount(f);
+  const t = st().timer;
+  const sub = done ? (f.kind === 'ex' ? '오늘 운동 완료' : `오늘 ${cnt}번 집중했어요`)
+    : gap === null ? '아직 한 번도 안 했어요' : gap >= 2 ? `${gap}일째 손 놓았어요` : '어제에 이어서';
+  const btn = f.kind === 'ex'
+    ? `<button class="btn big" data-act="focusEx">운동했어요</button>`
+    : t ? `<button class="btn big" data-act="timerOpen">${pix('clock')} 집중 중 · 이어 보기</button>`
+      : `<button class="btn big" data-act="timerStart">${pix('clock')} ${done ? '한 번 더 ' : ''}${D.FOCUS_MIN}분 시작</button>`;
+  return `<div class="sec"><div class="focus ${done ? 'done' : ''}">
+    <div class="row"><span class="kicker">오늘의 핵심</span><span class="grow"></span><b class="dd">${dday(n)}</b></div>
+    <div class="ftitle">${pix(f.icon, 3)} ${esc(f.name)}</div>
+    <div class="fsub">${sub}</div>
+    ${f.id === 'pf' ? paceLine() : ''}
+    <div class="row" style="margin-top:8px">${btn}<button class="btn line" data-act="focusNext">다른 거</button></div>
+  </div></div>`;
+}
+function nightCard() {
+  const t = St.today(), cnt = St.dailyCount(t), f = St.focusToday(), fd = St.focusDoneToday(f);
+  const missed = D.DAILY.filter(q => !q.night && !St.isDailyDone(t, q.id));
+  const nx = St.focusTomorrow();
+  return `<div class="sec"><div class="focus night">
+    <div class="row"><span class="kicker">${pix('moon')} 오늘 정리</span></div>
+    <div class="ftitle">${cnt >= D.DAILY_GOAL ? '오늘도 달성!' : `${D.DAILY_GOAL - cnt}개 더 하면 달성`}</div>
+    <div class="fsub">핵심 ${esc(f.name)} ${fd ? '완료 ✓' : '못 했어요'}${missed.length ? ` · 남은 것: ${missed.map(q => esc(q.name)).join(', ')}` : ''}</div>
+    ${!fd && f.kind === 'timer' ? `<div class="row" style="margin-top:8px"><button class="btn big" data-act="timerStart">${pix('clock')} 자기 전 ${D.FOCUS_MIN}분</button></div>` : ''}
+    <div class="pace">내일의 핵심 · ${esc(nx.name)} · 밤 퀘스트는 내일 아침 '어제' 칸에 체크</div>
+  </div></div>`;
+}
+
+// ---------- 25분 타이머 ----------
+let timerTick = null;
+function openTimer() {
+  const t = st().timer; if (!t) return;
+  const f = D.FOCUS.find(x => x.id === t.id);
+  document.querySelectorAll('.modal.timer').forEach(m => m.remove());
+  const m = modal(`<div class="tclock" id="tClock">25:00</div>
+    <div class="muted">${esc(f.verb)} 중 · 다른 앱 가도 시간은 계속 가요</div>
+    <div class="progress" style="margin:10px 0"><i id="tBar" style="width:0%"></i></div>
+    <div class="row"><button class="btn line grow" data-close data-act="timerQuit">그만두기</button><button class="btn grow" data-close>숨기기</button></div>`);
+  m.classList.add('timer');
+  const tick = () => {
+    const cur = st().timer; if (!cur) { clearInterval(timerTick); m.remove(); return; }
+    const left = Math.max(0, cur.end - Date.now()), all = D.FOCUS_MIN * 60000;
+    const c = $('#tClock', m), b = $('#tBar', m);
+    if (c) c.textContent = `${String(Math.floor(left / 60000)).padStart(2, '0')}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
+    if (b) b.style.width = `${(1 - left / all) * 100}%`;
+    if (left <= 0) { clearInterval(timerTick); m.remove(); finishTimer(); }
+  };
+  clearInterval(timerTick); tick(); timerTick = setInterval(tick, 1000);
+}
+function finishTimer() {
+  const f = St.timerFinish(); if (!f) return;
+  if (st().settings.vibe && navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  render(); afterReward(D.FOCUS_XP); room.cheer(`${D.FOCUS_MIN}분 끝!`);
+  toast(`${f.name} ${D.FOCUS_MIN}분 완료 +${D.FOCUS_XP}XP`);
+}
+function checkTimer() { const t = st().timer; if (t && t.end <= Date.now()) finishTimer(); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkTimer(); if (tab === 'home') render(); } });
+
+function roomCaption() {
+  const r = D.ROOMS.find(x => x.id === roomId);
+  if (!r.stat) return `<div class="roomcap"><span>욕조나 변기 칸을 눌러 보세요</span></div>`;
+  return `<div class="roomcap"><span>다음 ${r.stat} 레벨까지</span><span class="rbar"><i style="width:${St.roomProgress(r.id) * 100}%"></i></span></div>`;
+}
+function exToday(day) {
+  const ex = St.findEvents(e => e.k === 'ex' && e.day === day);
+  return ex.length ? `${dayView === 'today' ? '오늘' : '어제'} ${ex.length}번` : '';
+}
+function choosePet(first) {
+  const have = new Set(st().pets);
+  const list = D.PETS.filter(p => first || !have.has(p.id));
+  const m = modal(`<h2>${first ? '함께 살 첫 펫을 골라요' : '새 펫을 골라요'}</h2>
+    <p class="muted">매일 일본어 단어를 하나씩 알려 줘요</p>
+    <div class="grid3">${list.map(p => `<button class="tile" data-pet="${p.id}"><img class="px" src="${p.img}" alt="" style="width:50%;margin:6px 0">${p.name}</button>`).join('')}</div>`);
+  m.querySelectorAll('[data-pet]').forEach(b => b.addEventListener('click', () => {
+    st().pets.push(b.dataset.pet); st().pet = b.dataset.pet; St.save(); m.remove(); render();
+  }));
+}
+
+// ---------- 퀘스트 ----------
+function renderQuests() {
+  const t = St.today(), w = St.weekId(t), mo = St.monthId(t);
+  const cleanDone = St.findEvents(e => e.k === 'weekly' && e.ref === w).length;
+  const yt = St.findEvents(e => e.k === 'yt' && St.monthId(e.day) === mo).length;
+  const sv = St.savedInMonth(mo);
+  let h = topBar();
+  h += `<div class="h">주간·월간</div><div class="sec">
+    <div class="card row"><div class="grow"><b>${pix('broom')} 대청소</b><div class="muted">이번 주 ${cleanDone}/1 · 50XP</div></div>
+      <button class="btn ${cleanDone ? 'line' : ''}" data-act="clean">${cleanDone ? '취소' : '했어요'}</button></div>
+    <div class="card"><div class="row"><div class="grow"><b>${pix('video')} 유튜브 업로드</b><div class="muted">이번 달 ${yt}/2 · 영상당 60XP</div></div>
+      <button class="btn line" data-act="yt-" ${yt ? '' : 'disabled'}>−</button><button class="btn" data-act="yt+">+1</button></div>
+      <div class="progress"><i style="width:${Math.min(100, yt / 2 * 100)}%"></i></div></div>
+    <div class="card"><b>${pix('coin')} 저축 100만 원</b><div class="muted">이번 달 ${won(sv)}원 / 1,000,000원 · 누적 ${won(St.savedTotal())}원</div>
+      <div class="progress"><i style="width:${Math.min(100, sv / 10000)}%"></i></div>
+      <div class="row" style="margin-top:8px"><input class="txt" id="svAmt" inputmode="numeric" placeholder="금액(만 원)" style="width:40%"><input class="txt" id="svMemo" placeholder="메모 (예: 저축, 주식)"><button class="btn" data-act="save">추가</button></div>
+      ${st().savings.filter(s => St.monthId(s.day) === mo).map((s, i) => `<div class="mini"><span class="grow">${s.day.slice(5)} · ${esc(s.memo || '')}</span><b>${won(s.amt)}원</b><button class="muted" data-delsave="${st().savings.indexOf(s)}">✕</button></div>`).join('')}
+    </div></div>`;
+
+  h += `<div class="h">메인 퀘스트</div><div class="sec">`;
+  for (const q of D.MAIN) {
+    const ms = St.mainState(q.id);
+    const doneSteps = q.steps.filter(s => St.stepState(q.id, s.id).done).length;
+    h += `<details class="q" ${ms.open ? 'open' : ''} data-q="${q.id}"><summary><span class="grow">${ms.done ? pix('trophy') + ' ' : ''}${esc(q.name)} <span class="muted">· ${roomName(q.room)} · ${q.goal}</span></span><span class="pill">${doneSteps}/${q.steps.length}</span></summary>`;
+    for (const s of q.steps) {
+      const ss = St.stepState(q.id, s.id), open = St.stepUnlocked(q, s);
+      h += `<div class="step ${open ? '' : 'locked'}"><div class="t"><span class="grow">${ss.done ? '✅' : '▫️'} ${esc(s.name)}</span>
+        <input type="date" class="date" value="${ss.due || ''}" data-due="${q.id}|${s.id}"></div>`;
+      for (const [i, c] of (s.checks || []).entries()) {
+        const on = !!ss.checks[i];
+        h += `<div class="mini ${on ? 'done' : ''}" data-chk="${q.id}|${s.id}|${i}"><div class="box">${on ? pix('check', 2) : ''}</div><span class="grow">${esc(c)}</span><span class="muted">20XP</span></div>`;
+      }
+      if (s.counter) h += `<div class="counter"><span class="grow">${esc(s.counter.label)} ${ss.count}/${s.counter.target}${s.counter.attempt ? ' · 도전마다 30XP' : ''}</span><button data-cnt="${q.id}|${s.id}|-1">−</button><button data-cnt="${q.id}|${s.id}|1">+</button></div>`;
+      if (s.attempt) h += `<div class="counter"><span class="grow">도전 ${ss.attempts}회 · 도전마다 30XP</span><button data-att="${q.id}|${s.id}|-1">−</button><button data-att="${q.id}|${s.id}|1">+</button></div>`;
+      if (open) h += `<div style="margin-top:6px"><button class="btn ${ss.done ? 'line' : 'soft'}" data-step="${q.id}|${s.id}">${ss.done ? '완료 취소' : s.final ? `${q.name} 달성! (+500XP)` : '단계 완료 (+200XP)'}</button></div>`;
+      h += `</div>`;
+    }
+    h += `</details>`;
+  }
+  const lastW = st().weights[st().weights.length - 1];
+  const start = st().weights[0]?.kg;
+  const prog = start && lastW ? Math.max(0, Math.min(100, (start - lastW.kg) / (start - D.WEIGHT_GOAL) * 100)) : 0;
+  const isThu = St.parse(t).getDay() === 4;
+  const loggedToday = st().weights.some(x => x.day === t);
+  h += `<div class="card" style="margin-top:10px"><b>${pix('shoe')} 52kg</b> <span class="muted">· 침실 · 매주 목요일 10XP</span>
+    <div class="progress"><i style="width:${prog}%"></i></div><div class="muted">목표까지 ${Math.round(prog)}%</div>
+    <div class="row" style="margin-top:8px"><input class="txt" id="kg" inputmode="decimal" placeholder="${isThu ? '오늘 몸무게(kg)' : '목요일에 기록해요'}"><button class="btn" data-act="kg" ${loggedToday ? 'disabled' : ''}>${loggedToday ? '기록함' : '기록'}</button></div></div></div>`;
+
+  h += `<div class="h">단발 퀘스트</div><div class="sec"><div class="card">`;
+  for (const o of st().oneoffs.filter(o => !o.done)) h += `<div class="check" data-one="${o.id}"><div class="box"></div><div class="grow"><div class="name">${esc(o.name)}</div><div class="meta">${roomName(o.room)} · 50XP</div></div></div>`;
+  h += `<div class="row" style="margin-top:8px"><input class="txt" id="oneName" placeholder="새 단발 퀘스트"><select id="oneRoom" class="txt" style="width:auto">${D.STAT_ROOMS.map(r => `<option value="${r.id}">${r.name}</option>`).join('')}</select><button class="btn" data-act="addOne">추가</button></div></div></div>`;
+
+  const fame = [...D.MAIN.filter(q => St.mainState(q.id).done).map(q => `${pix('trophy')} ${q.name}`), ...st().oneoffs.filter(o => o.done).map(o => `${pix('star')} ${o.name} <span class="muted">${o.day || ''}</span>`)];
+  h += `<div class="h">명예의 전당</div><div class="sec"><div class="card">${fame.length ? fame.map(f => `<div class="mini">${f}</div>`).join('') : '<span class="muted">끝낸 퀘스트가 여기에 모여요</span>'}</div></div>`;
+  app.innerHTML = h;
+}
+
+// ---------- 성장 기록 ----------
+function renderGrow() {
+  let h = topBar();
+  h += `<div class="sec"><div class="seg">${[['cal', '달력'], ['weight', '몸무게'], ['closet', '옷장'], ['shop', '상점'], ['work', '내 작업']].map(([k, n]) => `<button data-grow="${k}" class="${growTab === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>`;
+  h += `<div class="sec">${({ cal: growCal, weight: growWeight, closet: growCloset, shop: growShop, work: growWork })[growTab]()}</div>`;
+  app.innerHTML = h;
+}
+function growCal() {
+  const [y, m] = calMonth.split('-').map(Number);
+  const first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate();
+  const lead = (first.getDay() + 6) % 7, t = St.today(), rest = new Set(st().restDays);
+  let cells = Array(lead).fill('<div></div>');
+  for (let d = 1; d <= days; d++) {
+    const ds = `${calMonth}-${String(d).padStart(2, '0')}`;
+    let cls = '';
+    if (ds >= st().start && ds <= t) cls = St.dailyCount(ds) >= 3 ? 'ok' : rest.has(ds) ? 'rest' : ds < St.yesterday() ? 'miss' : '';
+    cells.push(`<div class="d ${cls} ${ds === t ? 'today' : ''}">${d}</div>`);
+  }
+  const prev = St.fmt(new Date(y, m - 2, 1)).slice(0, 7), next = St.fmt(new Date(y, m, 1)).slice(0, 7);
+  return `<div class="card"><div class="row"><button class="btn line" data-cal="${prev}">‹</button><b class="grow" style="text-align:center">${y}년 ${m}월</b><button class="btn line" data-cal="${next}">›</button></div>
+    <div class="cal" style="margin-top:10px">${['월', '화', '수', '목', '금', '토', '일'].map(x => `<div class="muted">${x}</div>`).join('')}${cells.join('')}</div>
+    <div class="row muted" style="margin-top:10px;gap:12px"><span><i class="key ok"></i>달성</span><span><i class="key rest"></i>휴식권</span><span><i class="key miss"></i>못 한 날</span></div></div>
+    <div class="card">${D.STAT_ROOMS.map(r => `<div class="row" style="padding:4px 0"><span class="grow">${r.name} · ${r.stat}</span><b>Lv.${St.roomLevel(r.id)}</b><span class="rbar"><i style="width:${St.roomProgress(r.id) * 100}%"></i></span></div>`).join('')}</div>`;
+}
+function growWeight() {
+  const ws = st().weights;
+  if (ws.length < 1) return `<div class="card muted">목요일마다 퀘스트 탭에서 몸무게를 기록하면 그래프가 그려져요. 실제 kg은 여기서만 보여요.</div>`;
+  const W = 320, H = 160, ks = ws.map(w => w.kg), lo = Math.min(D.WEIGHT_GOAL, ...ks) - 1, hi = Math.max(...ks) + 1;
+  const X = i => 20 + (ws.length === 1 ? (W - 40) / 2 : i * (W - 40) / (ws.length - 1)), Y = k => 10 + (hi - k) / (hi - lo) * (H - 30);
+  return `<div class="card"><svg viewBox="0 0 ${W} ${H}" width="100%">
+    <line x1="10" x2="${W - 10}" y1="${Y(D.WEIGHT_GOAL)}" y2="${Y(D.WEIGHT_GOAL)}" stroke="#8fbf7f" stroke-dasharray="4 4"/>
+    <text x="${W - 12}" y="${Y(D.WEIGHT_GOAL) - 4}" font-size="11" text-anchor="end" fill="#8fbf7f">52kg</text>
+    <polyline fill="none" stroke="#f28fa6" stroke-width="2.5" points="${ws.map((w, i) => `${X(i)},${Y(w.kg)}`).join(' ')}"/>
+    ${ws.map((w, i) => `<circle cx="${X(i)}" cy="${Y(w.kg)}" r="3.5" fill="#f28fa6"/><text x="${X(i)}" y="${Y(w.kg) - 8}" font-size="10" text-anchor="middle" fill="#3b2d2a">${w.kg}</text>`).join('')}
+  </svg>${ws.slice().reverse().map(w => `<div class="mini"><span class="grow">${w.day}</span><b>${w.kg}kg</b></div>`).join('')}</div>`;
+}
+function growCloset() {
+  const tiles = list => `<div class="grid3">${list.map(o => `<button class="tile ${st().outfit === o.id ? 'on' : ''}" data-outfit="${o.id}"><img class="px" src="${o.img}" alt=""><div>${o.name}</div></button>`).join('')}</div>`;
+  return `<p class="muted">계절이나 기분에 따라 언제든 갈아입어요</p>${tiles(D.OUTFITS.filter(o => !o.pj))}
+    <div class="h" style="margin-left:0">잠옷</div>${tiles(D.OUTFITS.filter(o => o.pj))}`;
+}
+function growShop() {
+  const lv = St.level(), c = St.coins();
+  const group = (title, items) => `<div class="h" style="margin-left:0">${title}</div><div class="grid3">${items.map(it => {
+    const own = St.owns(it.id), lock = lv < it.lv;
+    const eq = it.kind === 'acc' && st().equip[it.slot] === it.id;
+    return `<button class="tile ${lock ? 'lock' : ''} ${eq ? 'on' : ''}" data-buy="${it.id}">${lock ? `<div class="emo">${pix('lock', 4)}</div>` : it.img ? `<img class="px" src="${it.img}" alt="" style="width:auto;max-width:90%;height:40px;object-fit:contain;margin:6px 0">` : `<div class="emo">${it.emoji}</div>`}<div>${esc(it.name)}</div>
+      <div class="price">${own ? (it.kind === 'acc' ? (eq ? '착용 중' : '착용하기') : '보유') : lock ? `LV.${it.lv}에 열림` : `${pix('coin')} ${won(it.price)}`}</div></button>`;
+  }).join('')}</div>`;
+  return `<div class="card row"><span class="grow">LV.${lv} · ${pix('coin')} ${won(c)}</span><button class="btn line" data-act="petPick" ${st().pets.length < 1 + ['pet2', 'pet3'].filter(St.owns).length ? '' : 'disabled'}>새 펫 맞이하기</button></div>
+    ${st().pets.length > 1 ? `<div class="card"><b>함께 다닐 펫</b><div class="row" style="margin-top:6px">${st().pets.map(id => { const p = D.PETS.find(x => x.id === id); return `<button class="btn ${st().pet === id ? '' : 'line'}" data-usepet="${id}">${p.name}</button>`; }).join('')}</div></div>` : ''}
+    ${group('액세서리', D.SHOP.filter(s => s.kind === 'acc'))}${group('가구·생활용품', D.SHOP.filter(s => s.kind === 'furn'))}${group('펫', D.SHOP.filter(s => s.kind === 'pet'))}`;
+}
+function growWork() {
+  return `<div class="card"><b>내 작업 액자</b><p class="muted">포트폴리오 작업이나 유튜브 썸네일을 고르면 픽셀로 바뀌어 작업방 코르크 보드에 꽂혀요. 보드에는 최근 6개가 보여요.</p>
+    <label class="btn" style="display:inline-block">사진 고르기<input type="file" accept="image/*" id="frameIn" hidden></label></div>
+    <div class="grid3" style="margin-top:10px">${st().frames.map((f, i) => `<div class="tile"><img class="px" src="${f}" style="width:100%"><button class="muted" data-delframe="${i}">삭제</button></div>`).join('')}</div>`;
+}
+
+// ---------- 설정 ----------
+function renderSettings() {
+  app.innerHTML = topBar() + `<div class="h">백업</div><div class="sec"><div class="card">
+    <p class="muted" style="margin-top:0">기록은 이 휴대폰 브라우저에만 저장돼요. 브라우저 데이터를 지우거나 휴대폰을 바꾸기 전에 꼭 백업하세요.</p>
+    <div class="muted">마지막 백업: ${st().lastBackup || '아직 없음'}</div>
+    <div class="row" style="margin-top:10px"><button class="btn" data-act="export">백업 파일 내보내기</button>
+    <label class="btn line">불러오기<input type="file" accept="application/json" id="importIn" hidden></label></div></div></div>
+    <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
+    <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
+      앱이 직접 알림을 보내지 않아요. 갤럭시 <b>설정 → 모드 및 루틴 → 루틴</b>에서 '밤 11시'가 되면 '앱 열기 → 갓생 하우스'를 실행하도록 만들거나, 시계 앱 알람 이름을 '갓생 하우스 체크'로 맞춰 두세요.</div></div>
+    <div class="h">정보</div><div class="sec"><div class="card muted">시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+}
+
+// ---------- 그리기 ----------
+const TABS = [['home', 'home', '홈'], ['quests', 'quest', '퀘스트'], ['grow', 'grow', '성장'], ['settings', 'gear', '설정']];
+function render() {
+  $('#tabs').innerHTML = TABS.map(([k, i, n]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}"><span>${pix(i, 3)}</span>${n}</button>`).join('');
+  ({ home: renderHome, quests: renderQuests, grow: renderGrow, settings: renderSettings })[tab]();
+}
+
+// ---------- 동작 ----------
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-tab],[data-go],[data-room],[data-day],[data-daily],[data-ex],[data-act],[data-chk],[data-cnt],[data-att],[data-step],[data-one],[data-grow],[data-cal],[data-outfit],[data-buy],[data-usepet],[data-delsave],[data-delframe]');
+  if (!t) return;
+  const d = t.dataset;
+  if (d.tab || d.go) { tab = d.tab || d.go; window.scrollTo(0, 0); return render(); }
+  if (d.room) { if (roomId !== d.room) { roomId = d.room; room.shower = false; const [x, y] = room.free(114, 210); room.pos = { x, y }; room.place(true); } return render(); }
+  if (d.day) { dayView = d.day; return render(); }
+  if (d.daily) {
+    const day = dayView === 'today' ? St.today() : St.yesterday();
+    const on = St.toggleDaily(day, d.daily);
+    const q = D.DAILY.find(x => x.id === d.daily);
+    if (on) {
+      const si = St.streakInfo();
+      if (tab === 'home' && roomId !== q.room) toast(`${roomName(q.room)} +${D.DIFF[q.diff].xp}XP`);
+      if (St.dailyCount(day) === 3 && si.streak > 0 && si.streak % 7 === 0) setTimeout(() => toast('7일 연속! 휴식권을 받았어요'), 600);
+    }
+    render(); if (on) { afterReward(D.DIFF[q.diff].xp); room.cheer(); }
+    return;
+  }
+  if (d.act === 'timerStart') { St.timerStart(St.focusToday().id); render(); return openTimer(); }
+  if (d.act === 'timerOpen') return openTimer();
+  if (d.act === 'timerQuit') { St.timerStop(); clearInterval(timerTick); toast('다음엔 끝까지 가 봐요'); return render(); }
+  if (d.act === 'focusNext') { St.focusNext(); return render(); }
+  if (d.act === 'focusEx') { document.querySelector('.excard')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  if (d.ex) {
+    const x = D.EXERCISE.find(v => v.id === d.ex), day = dayView === 'today' ? St.today() : St.yesterday();
+    St.addEvent({ k: 'ex', ref: x.id, day, xp: D.DIFF[x.diff].xp, coin: D.DIFF[x.diff].coin, room: 'bed' });
+    render(); afterReward(D.DIFF[x.diff].xp); room.cheer(); return;
+  }
+  if (d.chk) {
+    const [qid, sid, i] = d.chk.split('|'); const ss = St.stepState(qid, sid); const q = D.MAIN.find(x => x.id === qid);
+    const ref = `${qid}|${sid}|${i}`;
+    if (ss.checks[i]) { delete ss.checks[i]; St.removeEvents(e => e.k === 'check' && e.ref === ref); }
+    else { ss.checks[i] = true; St.addEvent({ k: 'check', ref, day: St.today(), xp: D.MAIN_REWARD.check, room: q.room }); afterReward(D.MAIN_REWARD.check); }
+    keepOpen(qid); St.save(); return render();
+  }
+  if (d.cnt || d.att) {
+    const [qid, sid, n] = (d.cnt || d.att).split('|'); const ss = St.stepState(qid, sid); const q = D.MAIN.find(x => x.id === qid);
+    const s = q.steps.find(x => x.id === sid); const key = d.cnt ? 'count' : 'attempts';
+    const delta = Number(n); if (ss[key] + delta < 0) return;
+    ss[key] += delta;
+    const isAttempt = d.att || s.counter?.attempt;
+    if (isAttempt) {
+      if (delta > 0) { St.addEvent({ k: 'attempt', ref: `${qid}|${sid}`, day: St.today(), xp: D.MAIN_REWARD.attempt, room: q.room }); afterReward(D.MAIN_REWARD.attempt); }
+      else { const ev = St.findEvents(e => e.k === 'attempt' && e.ref === `${qid}|${sid}`).pop(); if (ev) St.removeEvents(e => e.id === ev.id); }
+    }
+    keepOpen(qid); St.save(); return render();
+  }
+  if (d.step) {
+    const [qid, sid] = d.step.split('|'); const ss = St.stepState(qid, sid); const q = D.MAIN.find(x => x.id === qid); const s = q.steps.find(x => x.id === sid);
+    const ref = `${qid}|${sid}`; const ms = St.mainState(qid);
+    if (ss.done) {
+      ss.done = false; St.removeEvents(e => (e.k === 'step' && e.ref === ref) || (s.final && e.k === 'quest' && e.ref === qid)); if (s.final) ms.done = false;
+    } else {
+      ss.done = true; St.addEvent({ k: 'step', ref, day: St.today(), xp: D.MAIN_REWARD.step, room: q.room, pct: 100 });
+      let xp = D.MAIN_REWARD.step;
+      if (s.final) {
+        ms.done = true; St.addEvent({ k: 'quest', ref: qid, day: St.today(), xp: D.MAIN_REWARD.quest, room: q.room }); xp += D.MAIN_REWARD.quest;
+        setTimeout(() => celebrateQuest(q), 400);
+      }
+      afterReward(xp);
+    }
+    keepOpen(qid); St.save(); return render();
+  }
+  if (d.one) {
+    const o = st().oneoffs.find(x => x.id === d.one); o.done = true; o.day = St.today();
+    St.addEvent({ k: 'oneoff', ref: o.id, day: St.today(), xp: D.ONEOFF_REWARD.xp, coin: D.ONEOFF_REWARD.coin, room: o.room });
+    St.save(); render(); afterReward(D.ONEOFF_REWARD.xp); return;
+  }
+  if (d.grow) { growTab = d.grow; return render(); }
+  if (d.cal) { calMonth = d.cal; return render(); }
+  if (d.outfit) { st().outfit = d.outfit; St.save(); toast('갈아입었어요'); return render(); }
+  if (d.usepet) { st().pet = d.usepet; St.save(); return render(); }
+  if (d.buy) {
+    const it = D.SHOP.find(s => s.id === d.buy);
+    if (St.owns(it.id)) {
+      if (it.kind === 'acc') { st().equip[it.slot] = st().equip[it.slot] === it.id ? null : it.id; St.save(); }
+      return render();
+    }
+    if (St.level() < it.lv) return toast(`LV.${it.lv}이 되면 살 수 있어요`);
+    if (St.coins() < it.price) return toast(`코인이 ${won(it.price - St.coins())}개 모자라요`);
+    const m = modal(`${it.img ? `<img class="px big" src="${it.img}" alt="">` : ''}<h2>${esc(it.name)}</h2><p class="muted">${pix('coin')} ${won(it.price)}코인으로 살까요?</p><div class="row" style="justify-content:center"><button class="btn line" data-close>아니요</button><button class="btn" id="okBuy">살래요</button></div>`);
+    $('#okBuy', m).addEventListener('click', () => {
+      St.buy(it); m.remove(); vibrate(); toast(`${it.name}을(를) 샀어요`);
+      if (it.kind === 'pet') choosePet(false); else render();
+    });
+    return;
+  }
+  if (d.delsave) { const s = st().savings.splice(Number(d.delsave), 1)[0]; St.syncSavingReward(St.monthId(s.day)); St.save(); return render(); }
+  if (d.delframe) { st().frames.splice(Number(d.delframe), 1); St.save(); return render(); }
+  if (d.act) return act(d.act);
+});
+function keepOpen(qid) { for (const q of D.MAIN) St.mainState(q.id).open = q.id === qid; }
+document.addEventListener('toggle', e => { const q = e.target.closest?.('details[data-q]'); if (q) { St.mainState(q.dataset.q).open = q.open; St.save(); } }, true);
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.due) { const [qid, sid] = t.dataset.due.split('|'); St.stepState(qid, sid).due = t.value; St.save(); }
+  if (t.id === 'frameIn' && t.files[0]) pixelize(t.files[0]);
+  if (t.id === 'importIn' && t.files[0]) importBackup(t.files[0]);
+});
+
+function act(a) {
+  const t = St.today();
+  if (a === 'rest') { St.useRestTicket(); toast('휴식권으로 어제를 메웠어요'); return render(); }
+  if (a === 'clean') {
+    const w = St.weekId(t);
+    if (St.findEvents(e => e.k === 'weekly' && e.ref === w).length) St.removeEvents(e => e.k === 'weekly' && e.ref === w);
+    else { St.addEvent({ k: 'weekly', ref: w, day: t, xp: 50, room: 'living', pct: 100 }); afterReward(50); }
+    return render();
+  }
+  if (a === 'yt+') { St.addEvent({ k: 'yt', day: t, xp: 60, room: 'work', pct: 100 }); render(); afterReward(60); return; }
+  if (a === 'yt-') { const ev = St.findEvents(e => e.k === 'yt' && St.monthId(e.day) === St.monthId(t)).pop(); if (ev) St.removeEvents(e => e.id === ev.id); return render(); }
+  if (a === 'save') {
+    const amt = Math.round(parseFloat($('#svAmt').value) * 10000);
+    if (!amt) return toast('금액을 만 원 단위로 적어 주세요');
+    const before = St.treeStage();
+    st().savings.push({ day: t, amt, memo: $('#svMemo').value.trim() }); St.save();
+    const had = St.findEvents(e => e.k === 'saving' && e.ref === St.monthId(t)).length;
+    St.syncSavingReward(St.monthId(t));
+    if (!had && St.findEvents(e => e.k === 'saving' && e.ref === St.monthId(t)).length) afterReward(100);
+    if (St.treeStage() > before) setTimeout(() => toast('🌳 저축 나무가 자랐어요'), 500);
+    return render();
+  }
+  if (a === 'kg') {
+    const kg = parseFloat($('#kg').value);
+    if (!kg) return toast('몸무게를 숫자로 적어 주세요');
+    st().weights.push({ day: t, kg }); St.save();
+    St.addEvent({ k: 'weight', ref: t, day: t, xp: D.MAIN_REWARD.weight, room: 'bed' });
+    render(); afterReward(D.MAIN_REWARD.weight); return;
+  }
+  if (a === 'addOne') {
+    const name = $('#oneName').value.trim(); if (!name) return;
+    st().oneoffs.push({ id: 'o' + Date.now(), name, room: $('#oneRoom').value, done: false }); St.save(); return render();
+  }
+  if (a === 'petPick') return choosePet(false);
+  if (a === 'vibe') { st().settings.vibe = !st().settings.vibe; St.save(); return render(); }
+  if (a === 'export') {
+    st().lastBackup = t; St.save();
+    const blob = new Blob([JSON.stringify(st())], { type: 'application/json' });
+    const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `갓생하우스-백업-${t}.json`; link.click();
+    toast('백업 파일을 저장했어요'); return render();
+  }
+}
+function celebrateQuest(q) {
+  const extra = { job: '새 회사 사원증이 작업방에 생겼어요', move: '새 열쇠가 거실에 걸렸어요', jlpt: '합격증 액자가 작업방에 걸렸어요' }[q.id];
+  modal(`<div class="big">${pix('trophy', 6)}</div><h2>${esc(q.name)} 달성!</h2><p class="muted">+500XP · ${extra}</p><p><button class="btn" data-close>최고예요</button></p>`);
+}
+function pixelize(file) {
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'); c.width = 24; c.height = 18;
+    const x = c.getContext('2d'); const r = Math.max(24 / img.width, 18 / img.height);
+    x.drawImage(img, (24 - img.width * r) / 2, (18 - img.height * r) / 2, img.width * r, img.height * r);
+    st().frames.push(c.toDataURL('image/png')); St.save(); toast('작업방 보드에 꽂았어요'); render();
+  };
+  img.src = URL.createObjectURL(file);
+}
+function importBackup(file) {
+  file.text().then(txt => {
+    try { St.replaceState(JSON.parse(txt)); toast('백업을 불러왔어요'); render(); }
+    catch (e) { toast('백업 파일을 읽지 못했어요'); }
+  });
+}
+
+room.build();
+render();
+checkTimer(); if (st().timer) openTimer();
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');

@@ -1,0 +1,23 @@
+# 매일 밤 10시(한국 시간) ntfy 앱으로 '오늘 정리' 알림을 보낸다.
+# 깃허브 예약 실행은 몇 분 늦을 수 있다. 시각을 바꾸려면 cron의 13(=한국 22시, UTC+9)을 고친다.
+name: night-alarm
+on:
+  schedule:
+    - cron: '0 13 * * *'
+  workflow_dispatch: {}
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: ntfy로 알림 보내기
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          URL="https://${REPO%%/*}.github.io/${REPO#*/}/"
+          curl -s -H "Content-Type: application/json" https://ntfy.sh -d "{
+            \"topic\": \"gsh-xwuvbal7ks\",
+            \"title\": \"오늘 정리할 시간\",
+            \"message\": \"일일 퀘스트 채우고 오늘의 핵심 확인하기\",
+            \"tags\": [\"crescent_moon\"],
+            \"click\": \"$URL\"
+          }"
