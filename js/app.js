@@ -357,7 +357,7 @@ function freeDays(month, weekendOnly) {
 }
 function renderPlan() {
   const [y, m] = planMonth.split('-').map(Number);
-  const first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate(), lead = (first.getDay() + 6) % 7, t = St.today();
+  const first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate(), lead = first.getDay(), t = St.today();
   let cells = Array(lead).fill('<div></div>');
   for (let d = 1; d <= days; d++) {
     const ds = `${planMonth}-${String(d).padStart(2, '0')}`, ps = St.plansOn(ds), gs = St.goalsOn(ds), wd = St.parse(ds).getDay();
@@ -371,7 +371,7 @@ function renderPlan() {
   let h = topBar();
   h += `<div class="sec"><div class="card">
     <div class="row"><button class="btn line" data-pmon="${prev}">‹</button><b class="grow" style="text-align:center">${y}년 ${m}월</b><button class="btn line" data-pmon="${next}">›</button></div>
-    <div class="pcal">${['월', '화', '수', '목', '금', '토', '일'].map(x => `<div class="muted">${x}</div>`).join('')}${cells.join('')}</div>
+    <div class="pcal">${['일', '월', '화', '수', '목', '금', '토'].map(x => `<div class="muted">${x}</div>`).join('')}${cells.join('')}</div>
     <div class="row muted" style="margin-top:8px;gap:12px;font-size:11px"><span><i class="key has"></i>약속</span><span><i class="key goal"></i>목표 마감</span><span>날짜를 눌러 약속 추가</span></div>
   </div></div>`;
   h += `<div class="h">다가오는 2주</div><div class="sec"><div class="card">${up.length ? up.map(([ds, p]) => `<div class="mini"><b style="width:74px">${dlabel(ds)}</b><span class="grow">${p.goal ? `${pix('trophy')} ${esc(p.goal)} 마감` : planText(p)}</span></div>`).join('') : '<div class="muted">2주 안에 잡힌 약속이 없어요</div>'}</div></div>`;
@@ -573,7 +573,7 @@ function renderGrow() {
 function growCal() {
   const [y, m] = calMonth.split('-').map(Number);
   const first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate();
-  const lead = (first.getDay() + 6) % 7, t = St.today(), rest = new Set(st().restDays);
+  const lead = first.getDay(), t = St.today(), rest = new Set(st().restDays);
   let cells = Array(lead).fill('<div></div>');
   for (let d = 1; d <= days; d++) {
     const ds = `${calMonth}-${String(d).padStart(2, '0')}`;
@@ -583,7 +583,7 @@ function growCal() {
   }
   const prev = St.fmt(new Date(y, m - 2, 1)).slice(0, 7), next = St.fmt(new Date(y, m, 1)).slice(0, 7);
   return `<div class="card"><div class="row"><button class="btn line" data-cal="${prev}">‹</button><b class="grow" style="text-align:center">${y}년 ${m}월</b><button class="btn line" data-cal="${next}">›</button></div>
-    <div class="cal" style="margin-top:10px">${['월', '화', '수', '목', '금', '토', '일'].map(x => `<div class="muted">${x}</div>`).join('')}${cells.join('')}</div>
+    <div class="cal" style="margin-top:10px">${['일', '월', '화', '수', '목', '금', '토'].map(x => `<div class="muted">${x}</div>`).join('')}${cells.join('')}</div>
     <div class="row muted" style="margin-top:10px;gap:12px"><span><i class="key ok"></i>달성</span><span><i class="key rest"></i>휴식권</span><span><i class="key miss"></i>못 한 날</span></div></div>
     <div class="card">${D.STAT_ROOMS.map(r => `<div class="row" style="padding:4px 0"><span class="grow">${r.name} · ${r.stat}</span><b>Lv.${St.roomLevel(r.id)}</b><span class="rbar"><i style="width:${St.roomProgress(r.id) * 100}%"></i></span></div>`).join('')}</div>`;
 }
