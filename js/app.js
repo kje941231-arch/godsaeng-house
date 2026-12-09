@@ -407,7 +407,7 @@ function openDay(ds) {
       const clash = []; for (let d2 = St.addDays(ds, 1); end && d2 <= end; d2 = St.addDays(d2, 1)) if (St.plansOn(d2).length || St.goalsOn(d2).length) clash.push(dlabel(d2));
       St.addPlan({ day: ds, end: end && end > ds ? end : '', title, time: $('#pTime', m).value, place: $('#pPlace', m).value.trim() });
       toast(clash.length ? `${clash.join(', ')}에 겹치는 일정이 있어요` : '약속을 넣었어요');
-      $('#pBody', m).innerHTML = draw(); bind();
+      m.remove(); render();
     };
     $('#pLen', m).onchange = e => { $('#pEnd', m).style.display = e.target.value === 'x' ? '' : 'none'; };
     m.querySelectorAll('[data-delplan]').forEach(b => b.onclick = () => { St.removePlan(Number(b.dataset.delplan)); $('#pBody', m).innerHTML = draw(); bind(); });
