@@ -36,7 +36,7 @@ export function replaceState(obj) { S = { ...fresh(), ...obj }; save(); }
 // ---------- 기록 ----------
 let seq = Date.now();
 export function addEvent(e) {
-  const ev = { id: ++seq, coin: Math.floor((e.xp || 0) / 2), pct: 0, ...e };
+  const ev = { id: ++seq, at: Date.now(), coin: Math.floor((e.xp || 0) / 2), pct: 0, ...e };
   S.events.push(ev); save(); return ev;
 }
 export function removeEvents(pred) { S.events = S.events.filter(e => !pred(e)); save(); }
@@ -243,4 +243,19 @@ export function messLevel() {
     n++;
   }
   return n;
+}
+
+// ---------- 오늘 하트: 오늘(새벽 4시 기준) 한 일로 채워지고 새벽 4시에 빈다 ----------
+import { HEART_GOAL } from './data.js';
+const dayOfMs = ms => fmt(new Date(ms - 4 * 3600 * 1000));
+const PTS = { ex: 2, focus: 2, check: 1, attempt: 1, weekly: 2, yt: 2, saving: 2, oneoff: 1, step: 0, quest: 0 };
+export function todayHearts() {
+  const t = today(), pts = { bed: 0, work: 0, powder: 0, living: 0 };
+  for (const e of S.events) {
+    const d = e.at ? dayOfMs(e.at) : e.day; if (d !== t || !(e.room in pts)) continue;
+    pts[e.room] += e.k === 'daily' ? ({ easy: 1, normal: 2, hard: 3 }[DAILY.find(q => q.id === e.ref)?.diff] || 1) : (PTS[e.k] ?? 1);
+  }
+  if (S.savings.some(v => v.day === t)) pts.living += 2;
+  const out = {}; for (const k in pts) out[k] = Math.min(5, Math.round(pts[k] / HEART_GOAL[k] * 5));
+  return out;
 }

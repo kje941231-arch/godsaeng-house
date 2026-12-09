@@ -277,3 +277,32 @@ details.q[open] > summary { background: var(--panel-pink); }
 /* 알림창 닫기 버튼 */
 .modal .winbar button { width: 28px; height: 28px; padding: 0; border-width: 5px; border-image-width: 5px; border-image-source: var(--f-card); box-sizing: border-box; }
 .modal .winbar button svg { display: block; }
+
+/* ===== 홈 상태 화면 (다마고치 같은 기기 화면) ===== */
+.dev { border: 9px solid transparent; border-image: var(--f-darkedge) 3 fill / 9px / 0 stretch; padding: 2px 4px 4px; margin-top: 10px; }
+.dhead { display: flex; align-items: flex-start; justify-content: space-between; padding: 2px 2px 6px; border-bottom: 2px dashed var(--edge); }
+.dhead small { display: block; font-size: 10px; color: var(--sub); letter-spacing: 1px; }
+.dhead b { font-family: "Galmuri14", sans-serif; font-size: 17px; letter-spacing: 1px; }
+.dhead .r { text-align: right; }
+.dname { font-family: "Galmuri14", sans-serif; font-size: 14px; display: flex; gap: 5px; align-items: center; padding-top: 8px; }
+.dstats { display: flex; gap: 10px; padding: 8px 2px; align-items: flex-start; }
+.hearts { flex: 1; display: grid; gap: 3px; }
+.hrow { display: flex; align-items: center; gap: 3px; }
+.hrow .hl { width: 36px; font-size: 12px; font-family: "Galmuri14", sans-serif; }
+.dlv { width: 112px; text-align: right; }
+.dlv .lvline { font-family: "Galmuri14", sans-serif; font-size: 18px; border-bottom: 2px solid var(--pink-d); display: inline-block; }
+.dlv .xpline { font-size: 11px; margin: 2px 0 3px; color: var(--sub); }
+.dlv .xpbar { height: 8px; }
+.dlv .mini3 { font-size: 11px; margin-top: 5px; display: flex; gap: 3px; justify-content: flex-end; align-items: center; }
+.droom { position: relative; }
+.droom .rname { position: absolute; left: 6px; top: 6px; z-index: 600; background: var(--dark); color: #fff; font-size: 11px; padding: 1px 6px; pointer-events: none; }
+.feel { margin: 8px 0 6px; text-align: center; font-family: "Galmuri14", sans-serif; font-size: 13px; letter-spacing: .5px;
+  border: 6px solid transparent; border-image: var(--f-pinksoft) 3 fill / 6px / 0 stretch; padding: 0 6px; display: flex; gap: 6px; justify-content: center; align-items: center; }
+.dbtns { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.qa { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0 3px; font-size: 11px; color: var(--ink);
+  border: 6px solid transparent; border-image: var(--f-card) 3 fill / 6px / 0 stretch; background: none; font-family: "Galmuri14", sans-serif; }
+.qa.done { border-image-source: var(--f-pink); }
+.qa.done span::after { content: ' ✓'; color: var(--pink-ink); }
+.qa:active { transform: translateY(2px); }
+.qa em { position: absolute; top: -9px; right: -6px; font-style: normal; font-size: 9px; background: var(--dark); color: #fff; padding: 0 3px; }
+.dfoot { text-align: center; font-size: 11px; color: var(--sub); margin-top: 6px; }

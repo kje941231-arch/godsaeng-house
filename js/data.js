@@ -19,11 +19,11 @@ export const STAT_ROOMS = ROOMS.filter(r => r.stat);
 
 // 일일 퀘스트 (night: 다음 날 아침 '어제' 칸에 체크하는 밤 퀘스트)
 export const DAILY = [
-  { id: 'sleep', name: '12시 전 취침', room: 'bed', diff: 'normal', night: true },
-  { id: 'reels', name: '자기 전 릴스 안 보기', room: 'bed', diff: 'normal', night: true },
-  { id: 'water', name: '물 1L', room: 'bed', diff: 'easy' },
-  { id: 'duo', name: '듀오링고', room: 'work', diff: 'easy' },
-  { id: 'massage', name: '얼굴·상체 경락', room: 'powder', diff: 'normal' },
+  { id: 'sleep', short: '취침', icon: 'moon', name: '12시 전 취침', room: 'bed', diff: 'normal', night: true },
+  { id: 'reels', short: '릴스 X', icon: 'nophone', name: '자기 전 릴스 안 보기', room: 'bed', diff: 'normal', night: true },
+  { id: 'water', short: '물 1L', icon: 'drop', name: '물 1L', room: 'bed', diff: 'easy' },
+  { id: 'duo', short: '듀오', icon: 'book', name: '듀오링고', room: 'work', diff: 'easy' },
+  { id: 'massage', short: '경락', icon: 'spark', name: '얼굴·상체 경락', room: 'powder', diff: 'normal' },
 ];
 export const DAILY_GOAL = 3; // 5개 중 3개 이상이면 달성한 날
 
@@ -211,3 +211,8 @@ export const FOCUS = [
 export const FOCUS_MIN = 25;
 export const FOCUS_XP = 30;
 export const CHEER = ['잘했어!', '최고야', 'えらい!', '오늘도 한 칸', '멋져요', 'すごい!'];
+
+// 홈 상태 화면: 오늘 하트 (방 = 스탯). goal 점수를 채우면 하트 5개
+export const HEART_GOAL = { bed: 5, work: 4, powder: 2, living: 2 };
+// 시간대별 기본 방 (행동을 누르면 20분 동안 그 방으로)
+export const ROOM_BY_HOUR = h => (h < 4 || h >= 22) ? 'bed' : h < 8 ? 'powder' : h < 19 ? 'work' : 'living';

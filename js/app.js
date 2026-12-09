@@ -263,36 +263,75 @@ const UPGRADE_IMG = {
 // ---------- 홈 ----------
 function renderHome() {
   const si = St.streakInfo();
-  const due = St.nearestDue();
-  const day = dayView === 'today' ? St.today() : St.yesterday();
-  const cnt = St.dailyCount(day);
   const backupOld = !st().lastBackup || St.dayDiff(st().lastBackup, St.today()) >= 30;
-  let h = topBar();
+  // 방은 시간대·방금 한 행동에 맞춰 자동으로
+  const want = room.force && Date.now() < room.force.until ? room.force.id : D.ROOM_BY_HOUR(new Date().getHours());
+  if (want !== roomId) { roomId = want; room.shower = false; const [x, y] = room.free(114, 210); room.pos = { x, y }; room.place(true); }
+  let h = '';
   if (si.canRestYesterday) h += `<div class="sec"><div class="banner warn"><span class="grow">어제 3개를 못 채웠어요. 휴식권으로 메울까요?</span><button class="btn soft" data-act="rest">휴식권 쓰기</button></div></div>`;
   if (backupOld && St.dayDiff(st().start, St.today()) >= 30) h += `<div class="sec"><div class="banner warn"><span class="grow">백업한 지 30일이 넘었어요</span><button class="btn line" data-go="settings">백업하기</button></div></div>`;
+  h += statusScreen(si);
   h += isNight() ? nightCard() : focusCard();
-  h += `<div class="roomtabs">${D.ROOMS.map(r => `<button data-room="${r.id}" class="${r.id === roomId ? 'on' : ''}">${r.name}${r.stat ? ` <small>Lv.${St.roomLevel(r.id)}</small>` : ''}</button>`).join('')}</div>`;
-  const rr = D.ROOMS.find(x => x.id === roomId);
-  h += `<div class="sec"><div class="win"><div class="winbar"><span>${rr.name}${rr.stat ? ` · ${rr.stat} Lv.${St.roomLevel(rr.id)}` : ''}</span><span class="deco"><i></i><i></i><i></i></span></div><div id="roomSlot"></div></div>${roomCaption()}</div>`;
-  h += `<div class="sec"><div class="card">
-    <div class="tag">일일 퀘스트 ${cnt}/5</div>
-    <div class="row"><span class="grow"></span>
-      <div class="seg"><button data-day="yesterday" class="${dayView === 'yesterday' ? 'on' : ''}">어제</button><button data-day="today" class="${dayView === 'today' ? 'on' : ''}">오늘</button></div></div>
-    <div class="dots" style="margin:8px 0 2px">${[0, 1, 2, 3, 4].map(i => pix(i < cnt ? 'heart' : 'heart0', 3)).join('')}<span class="muted" style="margin-left:6px">${cnt >= 3 ? '달성한 날 ✓' : `${3 - cnt}개 더 하면 달성`}</span></div>
-    ${D.DAILY.map(q => {
-      const done = St.isDailyDone(day, q.id);
-      return `<div class="check ${done ? 'done' : ''}" data-daily="${q.id}"><div class="box">${done ? pix('check', 2) : ''}</div>
-        <div class="grow"><div class="name">${q.night ? pix('moon') + ' ' : ''}${esc(q.name)}</div><div class="meta">${roomName(q.room)} · ${D.DIFF[q.diff].label} · ${D.DIFF[q.diff].xp}XP</div></div></div>`;
-    }).join('')}
-  </div>
-  <div class="card excard"><div class="tag">운동 기록</div><div class="row"><span class="grow"></span><span class="muted">${exToday(day)}</span></div>
+  h += `<div class="sec"><div class="card excard"><div class="tag">운동 기록</div><div class="row"><span class="grow"></span><span class="muted">${exToday(St.today())}</span></div>
     <div class="row" style="margin-top:8px">${D.EXERCISE.map(x => `<button class="btn line grow" data-ex="${x.id}">${x.label}<br><small class="muted">${D.DIFF[x.diff].xp}XP</small></button>`).join('')}</div>
   </div></div>`;
   app.innerHTML = h;
   $('#roomSlot').appendChild(room.el);
   room.draw();
+  tickClock();
   if (!st().pet) choosePet(true);
 }
+
+// ---------- 상태 화면: 날짜·시간, 오늘 하트, 방, 기분, 일일 퀘스트 버튼 ----------
+const nightQuestDay = () => { const hr = new Date().getHours(); return hr >= 4 && hr < 15 ? St.yesterday() : St.today(); }; // 밤 퀘스트는 다음 날 오후 3시까지 '어제'로
+const questDay = q => q.night ? nightQuestDay() : St.today();
+function mood(hearts, si) {
+  const sum = Object.values(hearts).reduce((a, b) => a + b, 0), mess = St.messLevel(), hr = new Date().getHours();
+  if (st().timer) return '집중 모드 ON';
+  if (mess >= 2) return `${mess}일째 방치 중…`;
+  if (mess === 1 && sum < 5) return '어제는 쉬었으니 오늘은!';
+  if (sum >= 16) return '오늘 완전 갓생';
+  if (sum >= 10) return '갓생 모드 ON';
+  if (sum >= 4) return '시동 거는 중';
+  if (hr >= 20 || hr < 4) return '하루 끝, 정리할 시간';
+  return '아직 잠이 덜 깸';
+}
+function statusScreen(si) {
+  const hearts = St.todayHearts(), xp = St.totalXp(), t = St.today(), rr = D.ROOMS.find(x => x.id === roomId);
+  const row = (id) => { const r = D.ROOMS.find(x => x.id === id); return `<div class="hrow"><span class="hl">${r.stat}</span>${[0, 1, 2, 3, 4].map(i => pix(i < hearts[id] ? 'heart' : 'heart0', 2)).join('')}</div>`; };
+  const cnt = D.DAILY.filter(q => St.isDailyDone(questDay(q), q.id)).length;
+  return `<div class="sec"><div class="dev">
+    <div class="dhead">
+      <div><small>DATE</small><b>${t.slice(5).replace('-', '/')}</b></div>
+      <div class="dname">${pix('heart', 2)} 갓생 하우스 ${pix('heart', 2)}</div>
+      <div class="r"><small>TIME</small><b id="clock"></b></div>
+    </div>
+    <div class="dstats">
+      <div class="hearts">${['bed', 'work', 'powder', 'living'].map(row).join('')}</div>
+      <div class="dlv">
+        <div class="lvline">LV. ${String(St.level(xp)).padStart(2, '0')}</div>
+        <div class="xpline">XP ${xp % D.XP_PER_LV}/${D.XP_PER_LV}</div>
+        <div class="xpbar"><i style="width:${St.lvProgress(xp) * 100}%"></i></div>
+        <div class="mini3">${pix('fire')}${si.streak} ${pix('ticket')}${si.tickets} ${pix('coin')}${won(St.coins())}</div>
+      </div>
+    </div>
+    <div class="droom"><div id="roomSlot"></div><span class="rname">${rr.name}</span></div>
+    <div class="feel">FEELING : ${esc(mood(hearts, si))} ${pix('heart', 2)}</div>
+    <div class="dbtns">${D.DAILY.map(q => {
+      const done = St.isDailyDone(questDay(q), q.id), yest = q.night && questDay(q) !== St.today();
+      return `<button class="qa ${done ? 'done' : ''}" data-qa="${q.id}">${pix(q.icon, 3)}<span>${q.short}</span>${yest ? '<em>어제</em>' : ''}</button>`;
+    }).join('')}</div>
+    <div class="dfoot">일일 퀘스트 ${cnt}/5 · ${cnt >= D.DAILY_GOAL ? '오늘 달성 ✓' : `${D.DAILY_GOAL - cnt}개 더 하면 달성`}</div>
+  </div></div>`;
+}
+let clockT = null;
+function tickClock() {
+  const c = $('#clock'); if (!c) return;
+  const d = new Date(), h = d.getHours();
+  c.textContent = `${(h % 12) || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+  clearTimeout(clockT); clockT = setTimeout(() => { if (tab === 'home') { if (D.ROOM_BY_HOUR(new Date().getHours()) !== roomId && !(room.force && Date.now() < room.force.until)) render(); else tickClock(); } }, 30000);
+}
+
 // ---------- 오늘의 핵심 (아침·낮) / 오늘 정리 (밤) ----------
 const isNight = () => { const hr = new Date().getHours(); return hr >= 20 || hr < 4; };
 const dday = n => n > 0 ? `D-${n}` : n === 0 ? 'D-DAY' : `D+${-n}`;
@@ -522,12 +561,20 @@ function render() {
 
 // ---------- 동작 ----------
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-tab],[data-go],[data-room],[data-day],[data-daily],[data-ex],[data-act],[data-chk],[data-cnt],[data-att],[data-step],[data-one],[data-grow],[data-cal],[data-outfit],[data-buy],[data-usepet],[data-delsave],[data-delframe]');
+  const t = e.target.closest('[data-qa],[data-tab],[data-go],[data-room],[data-day],[data-daily],[data-ex],[data-act],[data-chk],[data-cnt],[data-att],[data-step],[data-one],[data-grow],[data-cal],[data-outfit],[data-buy],[data-usepet],[data-delsave],[data-delframe]');
   if (!t) return;
   const d = t.dataset;
   if (d.tab || d.go) { tab = d.tab || d.go; window.scrollTo(0, 0); return render(); }
   if (d.room) { if (roomId !== d.room) { roomId = d.room; room.shower = false; const [x, y] = room.free(114, 210); room.pos = { x, y }; room.place(true); } return render(); }
   if (d.day) { dayView = d.day; return render(); }
+  if (d.qa) {
+    const q = D.DAILY.find(x => x.id === d.qa), day = questDay(q);
+    const on = St.toggleDaily(day, q.id);
+    if (on) room.force = { id: q.room, until: Date.now() + 20 * 60000 };
+    render();
+    if (on) { afterReward(D.DIFF[q.diff].xp); room.cheer(); const si = St.streakInfo(); if (St.dailyCount(day) === 3 && si.streak > 0 && si.streak % 7 === 0) setTimeout(() => toast('7일 연속! 휴식권을 받았어요'), 600); }
+    return;
+  }
   if (d.daily) {
     const day = dayView === 'today' ? St.today() : St.yesterday();
     const on = St.toggleDaily(day, d.daily);
@@ -540,7 +587,7 @@ document.addEventListener('click', e => {
     render(); if (on) { afterReward(D.DIFF[q.diff].xp); room.cheer(); }
     return;
   }
-  if (d.act === 'timerStart') { St.timerStart(St.focusToday().id); render(); return openTimer(); }
+  if (d.act === 'timerStart') { const f = St.focusToday(); St.timerStart(f.id); room.force = { id: f.room, until: Date.now() + 40 * 60000 }; render(); return openTimer(); }
   if (d.act === 'timerOpen') return openTimer();
   if (d.act === 'timerQuit') { St.timerStop(); clearInterval(timerTick); toast('다음엔 끝까지 가 봐요'); return render(); }
   if (d.act === 'focusNext') { St.focusNext(); return render(); }
@@ -548,7 +595,7 @@ document.addEventListener('click', e => {
   if (d.ex) {
     const x = D.EXERCISE.find(v => v.id === d.ex), day = dayView === 'today' ? St.today() : St.yesterday();
     St.addEvent({ k: 'ex', ref: x.id, day, xp: D.DIFF[x.diff].xp, coin: D.DIFF[x.diff].coin, room: 'bed' });
-    render(); afterReward(D.DIFF[x.diff].xp); room.cheer(); return;
+    room.force = { id: 'bed', until: Date.now() + 20 * 60000 }; render(); afterReward(D.DIFF[x.diff].xp); room.cheer(); return;
   }
   if (d.chk) {
     const [qid, sid, i] = d.chk.split('|'); const ss = St.stepState(qid, sid); const q = D.MAIN.find(x => x.id === qid);
