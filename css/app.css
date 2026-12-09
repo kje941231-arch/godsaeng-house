@@ -329,3 +329,5 @@ details.q[open] > summary { background: var(--panel-pink); }
   border: 6px solid transparent; border-image: var(--f-dark) 3 fill / 6px / 0 stretch; background: none; }
 .plansline b { color: var(--pink); }
 .tabs > div { gap: 8px; padding: 0 12px; }
+.pd .t.trip { background: var(--pink); color: var(--ink); margin: 0 -3px; padding: 0 2px; }
+.pd .t.cont { min-height: 10px; }

@@ -261,7 +261,7 @@ export function todayHearts() {
 }
 
 // ---------- 약속 (일정 탭) ----------
-export const plansOn = day => (S.plans || []).filter(p => p.day === day).sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+export const plansOn = day => (S.plans || []).filter(p => p.day <= day && day <= (p.end || p.day)).sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
 export function addPlan(p) { S.plans = S.plans || []; S.plans.push({ id: Date.now(), ...p }); save(); }
 export function removePlan(id) { S.plans = (S.plans || []).filter(p => p.id !== id); save(); }
 // 목표 마감: 메인 퀘스트 단계 날짜 + JLPT 시험일

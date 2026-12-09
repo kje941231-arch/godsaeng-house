@@ -344,7 +344,8 @@ let planMonth = St.today().slice(0, 7);
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 const dlabel = ds => { const d = St.parse(ds); return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`; };
 const tlabel = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${h < 12 ? '오전' : '오후'} ${(h % 12) || 12}${m ? `:${String(m).padStart(2, '0')}` : '시'}`; };
-const planText = p => `${p.time ? tlabel(p.time) + ' ' : ''}${esc(p.title)}${p.place ? ` · ${esc(p.place)}` : ''}`;
+const nights = p => p.end && p.end > p.day ? St.dayDiff(p.day, p.end) : 0;
+const planText = p => `${nights(p) ? `[${nights(p)}박${nights(p) + 1}일] ` : ''}${p.time ? tlabel(p.time) + ' ' : ''}${esc(p.title)}${p.place ? ` · ${esc(p.place)}` : ''}`;
 function freeDays(month, weekendOnly) {
   const [y, m] = month.split('-').map(Number), n = new Date(y, m, 0).getDate(), t = St.today(), out = [];
   for (let d = 1; d <= n; d++) {
@@ -361,11 +362,11 @@ function renderPlan() {
   for (let d = 1; d <= days; d++) {
     const ds = `${planMonth}-${String(d).padStart(2, '0')}`, ps = St.plansOn(ds), gs = St.goalsOn(ds), wd = St.parse(ds).getDay();
     cells.push(`<button class="pd ${ds === t ? 'today' : ''} ${ds < t ? 'past' : ''} ${ps.length ? 'has' : ''} ${gs.length ? 'goal' : ''} ${wd === 0 || wd === 6 ? 'we' : ''}" data-pday="${ds}">
-      <span class="n">${d}</span>${ps.length ? `<span class="t">${esc(ps[0].title)}</span>` : ''}${ps.length > 1 ? `<span class="more">+${ps.length - 1}</span>` : ''}${gs.length ? '<i class="gbar"></i>' : ''}</button>`);
+      <span class="n">${d}</span>${ps.length ? `<span class="t ${nights(ps[0]) ? 'trip' : ''} ${ps[0].day < ds ? 'cont' : ''}">${ps[0].day < ds ? '' : esc(ps[0].title)}</span>` : ''}${ps.length > 1 ? `<span class="more">+${ps.length - 1}</span>` : ''}${gs.length ? '<i class="gbar"></i>' : ''}</button>`);
   }
   const prev = St.fmt(new Date(y, m - 2, 1)).slice(0, 7), next = St.fmt(new Date(y, m, 1)).slice(0, 7);
   // 다가오는 약속 2주
-  const up = []; for (let i = 0; i < 14; i++) { const ds = St.addDays(t, i); St.plansOn(ds).forEach(p => up.push([ds, p])); St.goalsOn(ds).forEach(g => up.push([ds, { goal: g }])); }
+  const up = []; for (let i = 0; i < 14; i++) { const ds = St.addDays(t, i); St.plansOn(ds).forEach(p => { if (p.day === ds || (i === 0 && p.day < ds)) up.push([ds, p]); }); St.goalsOn(ds).forEach(g => up.push([ds, { goal: g }])); }
   const fAll = freeDays(planMonth), fWe = freeDays(planMonth, true);
   let h = topBar();
   h += `<div class="sec"><div class="card">
@@ -391,6 +392,8 @@ function openDay(ds) {
       <div class="pform">
         <input class="txt" id="pTitle" placeholder="약속 (예: 지수 저녁)">
         <div class="row"><input class="txt" id="pTime" type="time" style="width:45%"><input class="txt" id="pPlace" placeholder="장소"></div>
+        <div class="row"><select class="txt" id="pLen" style="width:45%"><option value="0">당일</option><option value="1">1박 2일</option><option value="2">2박 3일</option><option value="3">3박 4일</option><option value="4">4박 5일</option><option value="x">직접 고르기</option></select>
+          <input class="txt" id="pEnd" type="date" min="${ds}" style="display:none" aria-label="끝나는 날"></div>
         ${gs.length || ps.length ? `<div class="muted" style="font-size:11px">${gs.length ? '목표 마감과 겹쳐요. ' : ''}${ps.length ? `이미 약속 ${ps.length}개가 있어요.` : ''}</div>` : ''}
         <button class="btn" id="pAdd">추가</button>
       </div>`;
@@ -399,9 +402,14 @@ function openDay(ds) {
   const bind = () => {
     $('#pAdd', m).onclick = () => {
       const title = $('#pTitle', m).value.trim(); if (!title) return toast('약속 이름을 적어 주세요');
-      St.addPlan({ day: ds, title, time: $('#pTime', m).value, place: $('#pPlace', m).value.trim() });
-      toast('약속을 넣었어요'); $('#pBody', m).innerHTML = draw(); bind();
+      const len = $('#pLen', m).value, end = len === 'x' ? $('#pEnd', m).value : len !== '0' ? St.addDays(ds, Number(len)) : '';
+      if (end && end < ds) return toast('끝나는 날이 시작일보다 빨라요');
+      const clash = []; for (let d2 = St.addDays(ds, 1); end && d2 <= end; d2 = St.addDays(d2, 1)) if (St.plansOn(d2).length || St.goalsOn(d2).length) clash.push(dlabel(d2));
+      St.addPlan({ day: ds, end: end && end > ds ? end : '', title, time: $('#pTime', m).value, place: $('#pPlace', m).value.trim() });
+      toast(clash.length ? `${clash.join(', ')}에 겹치는 일정이 있어요` : '약속을 넣었어요');
+      $('#pBody', m).innerHTML = draw(); bind();
     };
+    $('#pLen', m).onchange = e => { $('#pEnd', m).style.display = e.target.value === 'x' ? '' : 'none'; };
     m.querySelectorAll('[data-delplan]').forEach(b => b.onclick = () => { St.removePlan(Number(b.dataset.delplan)); $('#pBody', m).innerHTML = draw(); bind(); });
   };
   bind();
