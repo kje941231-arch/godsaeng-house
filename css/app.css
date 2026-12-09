@@ -271,3 +271,9 @@ details.q[open] > summary { background: var(--panel-pink); }
 .clutter svg { width: 100%; height: auto; display: block; }
 .gloom { position: absolute; inset: 0; background: rgba(60, 55, 70, .22); pointer-events: none; z-index: 2; mix-blend-mode: multiply; }
 .focus .ftitle svg { background: #fff; padding: 3px; box-sizing: content-box; }
+/* 펫·옷·상점 칸: 그림 위, 이름 아래 (좁은 폰 화면에서 옆으로 붙지 않게) */
+.tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; word-break: keep-all; line-height: 1.3; }
+.tile img { display: block; margin: 4px auto !important; }
+/* 알림창 닫기 버튼 */
+.modal .winbar button { width: 28px; height: 28px; padding: 0; border-width: 5px; border-image-width: 5px; border-image-source: var(--f-card); box-sizing: border-box; }
+.modal .winbar button svg { display: block; }
