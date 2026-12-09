@@ -338,3 +338,5 @@ details.q[open] > summary { background: var(--panel-pink); }
 .pd .t.trip { border-left: 0; }
 .pd.hol .n { color: #d9466f; }
 .pd .hn { font-size: 8px; color: #d9466f; line-height: 1.1; white-space: nowrap; overflow: hidden; }
+/* 행동 그림은 192px 폭(아바타 128px보다 넓음): 가운데 맞춰 넓게 */
+.avatar .me.act { width: 150%; max-width: none; margin-left: -25%; }

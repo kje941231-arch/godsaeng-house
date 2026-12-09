@@ -120,7 +120,8 @@ const room = {
     this.extras(el);
     this.mess(el);
     // 아바타와 펫
-    this.avatar.querySelector('.me').src = this.outfitImg();
+    const an = this.actNow(), me = this.avatar.querySelector('.me');
+    me.src = an ? `assets/act/${an}.png` : this.outfitImg(); me.classList.toggle('act', !!an);
     el.appendChild(this.avatar);
     this.drawAcc();
     if (st().pet) {
@@ -172,8 +173,18 @@ const room = {
       Object.assign(t.style, { left: pct(s[1]), top: pct(s[2]), zIndex: 3 }); el.appendChild(t);
     }
   },
+  // 행동 장면: 버튼을 누르면 잠깐 그 행동을 한다 (집중 타이머 중엔 계속 노트북)
+  actNow() {
+    if (st().timer && tab === 'home') return '노트북';
+    return this.actUntil > Date.now() ? this.actName : null;
+  },
+  act(name, ms = 6000) {
+    this.actName = name; this.actUntil = Date.now() + ms;
+    clearTimeout(this.actT); this.actT = setTimeout(() => { if (tab === 'home' && !document.querySelector('.modal')) render(); }, ms + 50);
+  },
   drawAcc() {
     this.avatar.querySelectorAll('.acc').forEach(a => a.remove());
+    if (this.actNow()) return;
     if (this.shower && roomId === 'bath') return;
     for (const id of Object.values(st().equip)) {
       const it = D.SHOP.find(s => s.id === id); if (!it || !it.img) continue;
@@ -672,7 +683,7 @@ document.addEventListener('click', e => {
   if (d.qa) {
     const q = D.DAILY.find(x => x.id === d.qa), day = questDay(q);
     const on = St.toggleDaily(day, q.id);
-    if (on) room.force = { id: q.place, until: Date.now() + 20 * 60000 };
+    if (on) { room.force = { id: q.place, until: Date.now() + 20 * 60000 }; room.act(q.act); }
     render();
     if (on) { afterReward(D.DIFF[q.diff].xp); room.cheer(); const si = St.streakInfo(); if (St.dailyCount(day) === 3 && si.streak > 0 && si.streak % 7 === 0) setTimeout(() => toast('7일 연속! 휴식권을 받았어요'), 600); }
     return;
@@ -697,7 +708,7 @@ document.addEventListener('click', e => {
   if (d.ex) {
     const x = D.EXERCISE.find(v => v.id === d.ex), day = dayView === 'today' ? St.today() : St.yesterday();
     St.addEvent({ k: 'ex', ref: x.id, day, xp: D.DIFF[x.diff].xp, coin: D.DIFF[x.diff].coin, room: 'bed' });
-    room.force = { id: 'park', until: Date.now() + 20 * 60000 }; render(); afterReward(D.DIFF[x.diff].xp); room.cheer(); return;
+    room.force = { id: 'park', until: Date.now() + 20 * 60000 }; room.act('달리기'); render(); afterReward(D.DIFF[x.diff].xp); room.cheer(); return;
   }
   if (d.chk) {
     const [qid, sid, i] = d.chk.split('|'); const ss = St.stepState(qid, sid); const q = D.MAIN.find(x => x.id === qid);
