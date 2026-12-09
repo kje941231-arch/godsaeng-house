@@ -17,7 +17,7 @@ jobs:
           curl -s -H "Content-Type: application/json" https://ntfy.sh -d "{
             \"topic\": \"gsh-xwuvbal7ks\",
             \"title\": \"오늘 정리할 시간\",
-            \"message\": \"일일 퀘스트 채우고 오늘의 핵심 확인하기\",
+            \"message\": \"내일 약속 확인하고 일일 퀘스트 채우기\",
             \"tags\": [\"crescent_moon\"],
             \"click\": \"$URL\"
           }"

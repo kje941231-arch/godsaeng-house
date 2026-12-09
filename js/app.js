@@ -296,6 +296,12 @@ function mood(hearts, si) {
   if (hr >= 20 || hr < 4) return '하루 끝, 정리할 시간';
   return '아직 잠이 덜 깸';
 }
+function todayPlansLine() {
+  const night = isNight(), ds = night ? St.addDays(St.today(), 1) : St.today();
+  const ps = St.plansOn(ds), gs = St.goalsOn(ds);
+  if (!ps.length && !gs.length) return '';
+  return `<button class="plansline" data-tab="plan">${pix('pin')} <b>${night ? '내일' : '오늘'}</b> ${[...ps.map(planText), ...gs.map(g => `${esc(g)} 마감`)].join(' / ')}</button>`;
+}
 function statusScreen(si) {
   const hearts = St.todayHearts(), xp = St.totalXp(), t = St.today(), rr = D.ROOMS.find(x => x.id === roomId);
   const row = (id) => { const r = D.ROOMS.find(x => x.id === id); return `<div class="hrow"><span class="hl">${r.stat}</span>${[0, 1, 2, 3, 4].map(i => pix(i < hearts[id] ? 'heart' : 'heart0', 2)).join('')}</div>`; };
@@ -316,6 +322,7 @@ function statusScreen(si) {
       </div>
     </div>
     <div class="droom"><div id="roomSlot"></div><span class="rname">${rr.name}</span></div>
+    ${todayPlansLine()}
     <div class="feel">FEELING : ${esc(mood(hearts, si))} ${pix('heart', 2)}</div>
     <div class="dbtns">${D.DAILY.map(q => {
       const done = St.isDailyDone(questDay(q), q.id), yest = q.night && questDay(q) !== St.today();
@@ -330,6 +337,74 @@ function tickClock() {
   const d = new Date(), h = d.getHours();
   c.textContent = `${(h % 12) || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
   clearTimeout(clockT); clockT = setTimeout(() => { if (tab === 'home') { if (D.ROOM_BY_HOUR(new Date().getHours()) !== roomId && !(room.force && Date.now() < room.force.until)) render(); else tickClock(); } }, 30000);
+}
+
+// ---------- 일정: 약속 달력, 빈 날, 목표 마감과 겹침 ----------
+let planMonth = St.today().slice(0, 7);
+const WD = ['일', '월', '화', '수', '목', '금', '토'];
+const dlabel = ds => { const d = St.parse(ds); return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`; };
+const tlabel = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${h < 12 ? '오전' : '오후'} ${(h % 12) || 12}${m ? `:${String(m).padStart(2, '0')}` : '시'}`; };
+const planText = p => `${p.time ? tlabel(p.time) + ' ' : ''}${esc(p.title)}${p.place ? ` · ${esc(p.place)}` : ''}`;
+function freeDays(month, weekendOnly) {
+  const [y, m] = month.split('-').map(Number), n = new Date(y, m, 0).getDate(), t = St.today(), out = [];
+  for (let d = 1; d <= n; d++) {
+    const ds = `${month}-${String(d).padStart(2, '0')}`, wd = St.parse(ds).getDay();
+    if (ds < t || (weekendOnly && wd !== 0 && wd !== 6)) continue;
+    if (!St.plansOn(ds).length && !St.goalsOn(ds).length) out.push(ds);
+  }
+  return out;
+}
+function renderPlan() {
+  const [y, m] = planMonth.split('-').map(Number);
+  const first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate(), lead = (first.getDay() + 6) % 7, t = St.today();
+  let cells = Array(lead).fill('<div></div>');
+  for (let d = 1; d <= days; d++) {
+    const ds = `${planMonth}-${String(d).padStart(2, '0')}`, ps = St.plansOn(ds), gs = St.goalsOn(ds), wd = St.parse(ds).getDay();
+    cells.push(`<button class="pd ${ds === t ? 'today' : ''} ${ds < t ? 'past' : ''} ${ps.length ? 'has' : ''} ${gs.length ? 'goal' : ''} ${wd === 0 || wd === 6 ? 'we' : ''}" data-pday="${ds}">
+      <span class="n">${d}</span>${ps.length ? `<span class="t">${esc(ps[0].title)}</span>` : ''}${ps.length > 1 ? `<span class="more">+${ps.length - 1}</span>` : ''}${gs.length ? '<i class="gbar"></i>' : ''}</button>`);
+  }
+  const prev = St.fmt(new Date(y, m - 2, 1)).slice(0, 7), next = St.fmt(new Date(y, m, 1)).slice(0, 7);
+  // 다가오는 약속 2주
+  const up = []; for (let i = 0; i < 14; i++) { const ds = St.addDays(t, i); St.plansOn(ds).forEach(p => up.push([ds, p])); St.goalsOn(ds).forEach(g => up.push([ds, { goal: g }])); }
+  const fAll = freeDays(planMonth), fWe = freeDays(planMonth, true);
+  let h = topBar();
+  h += `<div class="sec"><div class="card">
+    <div class="row"><button class="btn line" data-pmon="${prev}">‹</button><b class="grow" style="text-align:center">${y}년 ${m}월</b><button class="btn line" data-pmon="${next}">›</button></div>
+    <div class="pcal">${['월', '화', '수', '목', '금', '토', '일'].map(x => `<div class="muted">${x}</div>`).join('')}${cells.join('')}</div>
+    <div class="row muted" style="margin-top:8px;gap:12px;font-size:11px"><span><i class="key has"></i>약속</span><span><i class="key goal"></i>목표 마감</span><span>날짜를 눌러 약속 추가</span></div>
+  </div></div>`;
+  h += `<div class="h">다가오는 2주</div><div class="sec"><div class="card">${up.length ? up.map(([ds, p]) => `<div class="mini"><b style="width:74px">${dlabel(ds)}</b><span class="grow">${p.goal ? `${pix('trophy')} ${esc(p.goal)} 마감` : planText(p)}</span></div>`).join('') : '<div class="muted">2주 안에 잡힌 약속이 없어요</div>'}</div></div>`;
+  h += `<div class="h">${m}월 빈 날</div><div class="sec"><div class="card">
+    <div class="muted" style="font-size:11px">약속도 목표 마감도 없는 날이에요. 눌러서 복사해 카톡에 붙이세요.</div>
+    <div class="free"><b>주말</b> ${fWe.length ? fWe.map(dlabel).join(', ') : '없음'}</div>
+    <div class="free"><b>전체</b> ${fAll.length ? fAll.map(dlabel).join(', ') : '없음'}</div>
+    <div class="row" style="margin-top:8px"><button class="btn line grow" data-act="copyFreeWe">주말 빈 날 복사</button><button class="btn grow" data-act="copyFree">전체 복사</button></div>
+  </div></div>`;
+  app.innerHTML = h;
+}
+function openDay(ds) {
+  const draw = () => {
+    const ps = St.plansOn(ds), gs = St.goalsOn(ds);
+    return `<h2>${dlabel(ds)}</h2>
+      ${gs.map(g => `<div class="warnline">${pix('trophy')} ${esc(g)} 마감일이에요</div>`).join('')}
+      ${ps.map(p => `<div class="mini"><span class="grow">${planText(p)}</span><button class="muted" data-delplan="${p.id}">✕</button></div>`).join('') || '<p class="muted">아직 약속이 없어요</p>'}
+      <div class="pform">
+        <input class="txt" id="pTitle" placeholder="약속 (예: 지수 저녁)">
+        <div class="row"><input class="txt" id="pTime" type="time" style="width:45%"><input class="txt" id="pPlace" placeholder="장소"></div>
+        ${gs.length || ps.length ? `<div class="muted" style="font-size:11px">${gs.length ? '목표 마감과 겹쳐요. ' : ''}${ps.length ? `이미 약속 ${ps.length}개가 있어요.` : ''}</div>` : ''}
+        <button class="btn" id="pAdd">추가</button>
+      </div>`;
+  };
+  const m = modal(`<div id="pBody">${draw()}</div>`, () => render());
+  const bind = () => {
+    $('#pAdd', m).onclick = () => {
+      const title = $('#pTitle', m).value.trim(); if (!title) return toast('약속 이름을 적어 주세요');
+      St.addPlan({ day: ds, title, time: $('#pTime', m).value, place: $('#pPlace', m).value.trim() });
+      toast('약속을 넣었어요'); $('#pBody', m).innerHTML = draw(); bind();
+    };
+    m.querySelectorAll('[data-delplan]').forEach(b => b.onclick = () => { St.removePlan(Number(b.dataset.delplan)); $('#pBody', m).innerHTML = draw(); bind(); });
+  };
+  bind();
 }
 
 // ---------- 오늘의 핵심 (아침·낮) / 오늘 정리 (밤) ----------
@@ -553,20 +628,27 @@ function renderSettings() {
 }
 
 // ---------- 그리기 ----------
-const TABS = [['home', 'home', '홈'], ['quests', 'quest', '퀘스트'], ['grow', 'grow', '성장'], ['settings', 'gear', '설정']];
+const TABS = [['home', 'home', '홈'], ['plan', 'cal', '일정'], ['quests', 'quest', '퀘스트'], ['grow', 'grow', '성장'], ['settings', 'gear', '설정']];
 function render() {
   $('#tabs').innerHTML = TABS.map(([k, i, n]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}"><span>${pix(i, 3)}</span>${n}</button>`).join('');
-  ({ home: renderHome, quests: renderQuests, grow: renderGrow, settings: renderSettings })[tab]();
+  ({ home: renderHome, plan: renderPlan, quests: renderQuests, grow: renderGrow, settings: renderSettings })[tab]();
 }
 
 // ---------- 동작 ----------
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-qa],[data-tab],[data-go],[data-room],[data-day],[data-daily],[data-ex],[data-act],[data-chk],[data-cnt],[data-att],[data-step],[data-one],[data-grow],[data-cal],[data-outfit],[data-buy],[data-usepet],[data-delsave],[data-delframe]');
+  const t = e.target.closest('[data-pday],[data-pmon],[data-qa],[data-tab],[data-go],[data-room],[data-day],[data-daily],[data-ex],[data-act],[data-chk],[data-cnt],[data-att],[data-step],[data-one],[data-grow],[data-cal],[data-outfit],[data-buy],[data-usepet],[data-delsave],[data-delframe]');
   if (!t) return;
   const d = t.dataset;
   if (d.tab || d.go) { tab = d.tab || d.go; window.scrollTo(0, 0); return render(); }
   if (d.room) { if (roomId !== d.room) { roomId = d.room; room.shower = false; const [x, y] = room.free(114, 210); room.pos = { x, y }; room.place(true); } return render(); }
   if (d.day) { dayView = d.day; return render(); }
+  if (d.pday) return openDay(d.pday);
+  if (d.pmon) { planMonth = d.pmon; return render(); }
+  if (d.act === 'copyFree' || d.act === 'copyFreeWe') {
+    const list = freeDays(planMonth, d.act === 'copyFreeWe').map(dlabel).join(', ');
+    navigator.clipboard?.writeText(list ? `저 ${list} 괜찮아요!` : '').then(() => toast('복사했어요'), () => toast(list));
+    return;
+  }
   if (d.qa) {
     const q = D.DAILY.find(x => x.id === d.qa), day = questDay(q);
     const on = St.toggleDaily(day, q.id);

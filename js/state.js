@@ -20,7 +20,7 @@ export const dayDiff = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
 function fresh() {
   return {
     v: 1, start: today(), events: [], spent: 0, owned: [], equip: {}, pet: null, pets: [],
-    outfit: '00_기본', restDays: [], savings: [], weights: [], main: {}, frames: [],
+    outfit: '00_기본', plans: [], restDays: [], savings: [], weights: [], main: {}, frames: [],
     oneoffs: ONEOFF_DEFAULT.map(o => ({ ...o, done: false })),
     settings: { vibe: true }, lastBackup: null, seenLv: 1, seenRoomLv: {},
   };
@@ -257,5 +257,16 @@ export function todayHearts() {
   }
   if (S.savings.some(v => v.day === t)) pts.living += 2;
   const out = {}; for (const k in pts) out[k] = Math.min(5, Math.round(pts[k] / HEART_GOAL[k] * 5));
+  return out;
+}
+
+// ---------- 약속 (일정 탭) ----------
+export const plansOn = day => (S.plans || []).filter(p => p.day === day).sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+export function addPlan(p) { S.plans = S.plans || []; S.plans.push({ id: Date.now(), ...p }); save(); }
+export function removePlan(id) { S.plans = (S.plans || []).filter(p => p.id !== id); save(); }
+// 목표 마감: 메인 퀘스트 단계 날짜 + JLPT 시험일
+export function goalsOn(day) {
+  const out = [];
+  for (const q of MAIN) for (const s of q.steps) { const st = stepState(q.id, s.id); if (!st.done && st.due === day) out.push(`${q.name} · ${s.name}`); }
   return out;
 }

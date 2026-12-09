@@ -28,6 +28,8 @@ const B = {
   nophone: ['.kkkkk..', '.kwwwkP.', '.kwwwPk.', '.kwwPwk.', '.kwPwwk.', '.kPwwwk.', 'Pkkkkk..'],
   book: ['kkkk.kkkk', 'kppkkkwwk', 'kppkkwwwk', 'kppkkwwwk', 'kppkkwwwk', 'kkkkkkkkk'],
   spark: ['...p...', '...p...', '..pwp..', 'ppwwwpp', '..pwp..', '...p...', '...p...'],
+  cal: ['.k...k.', 'kkkkkkk', 'kpppppk', 'kkkkkkk', 'kwkwkwk', 'kkkkkkk', 'kwkPkwk', 'kkkkkkk'],
+  pin: ['.kkk.', 'kpppk', 'kpwpk', 'kpppk', '.kpk.', '..k..'],
   clock: ['..kkkkk..', '.kwwwwwk.', 'kwwwkwwwk', 'kwwwkwwwk', 'kwwwkkkwk', 'kwwwwwwwk', 'kwwwwwwwk', '.kwwwwwk.', '..kkkkk..'],
   dust: ['...dd.d..', '.ddDdddd.', 'ddDdddDdd', '.dddDddd.', '..d..dd..'],
   paper: ['..kkkk..', '.kwwwwk.', 'kwwkwwwk', 'kwwwwkwk', '.kwkwwk.', '..kkkk..'],
