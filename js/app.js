@@ -14,6 +14,10 @@ let tab = 'home';
 let roomId = 'home';
 const place = () => D.PLACES.find(p => p.id === roomId) || D.PLACES[0];
 const floor = () => ({ ...D.FLOOR, top: place().floorTop });
+const outfitSlot = () => roomId === 'home' && D.isDark(new Date().getHours()) ? 'night' : roomId;
+const outfitOf = slot => (st().outfits || {})[slot] || (slot === 'home' && st().outfit) || D.PLACE_OUTFIT[slot];
+const curOutfit = () => D.OUTFITS.find(o => o.id === outfitOf(outfitSlot())) || D.OUTFITS[0];
+let closetSlot = null;
 const placeImg = p => (p.night && D.isDark(new Date().getHours())) ? p.night : p.img;
 let dayView = 'today';
 let growTab = 'cal';
@@ -99,7 +103,7 @@ const room = {
   },
   outfitImg() {
     if (this.shower && roomId === 'bath') return D.SHOWER_OUTFIT;
-    return (D.OUTFITS.find(o => o.id === st().outfit) || D.OUTFITS[0]).img;
+    return curOutfit().img;
   },
   draw() {
     const r = place();
@@ -189,7 +193,7 @@ const room = {
     for (const id of Object.values(st().equip)) {
       const it = D.SHOP.find(s => s.id === id); if (!it || !it.img) continue;
       const a = document.createElement('img'); a.className = 'acc px'; a.src = it.img; a.alt = '';
-      const o = (D.OUTFITS.find(x => x.id === st().outfit) || D.OUTFITS[0]).off;
+      const o = curOutfit().off;
       a.style.left = `${(it.at[0] + o[0]) * D.AV.k / D.AV.w * 100}%`; a.style.top = `${(it.at[1] + o[1]) * D.AV.k / D.AV.h * 100}%`;
       a.onload = () => { a.style.width = `${a.naturalWidth * D.AV.k / D.AV.w * 100}%`; };
       this.avatar.querySelector('.body').appendChild(a);
@@ -623,8 +627,9 @@ function growWeight() {
   </svg>${ws.slice().reverse().map(w => `<div class="mini"><span class="grow">${w.day}</span><b>${w.kg}kg</b></div>`).join('')}</div>`;
 }
 function growCloset() {
-  const tiles = list => `<div class="grid3">${list.map(o => `<button class="tile ${st().outfit === o.id ? 'on' : ''}" data-outfit="${o.id}"><img class="px" src="${o.img}" alt=""><div>${o.name}</div></button>`).join('')}</div>`;
-  return `<p class="muted">계절이나 기분에 따라 언제든 갈아입어요</p>${tiles(D.OUTFITS.filter(o => !o.pj))}
+  const sl = closetSlot || outfitSlot(), cur = outfitOf(sl);
+  const tiles = list => `<div class="grid3">${list.map(o => `<button class="tile ${cur === o.id ? 'on' : ''}" data-outfit="${o.id}"><img class="px" src="${o.img}" alt=""><div>${o.name}</div></button>`).join('')}</div>`;
+  return `<p class="muted">장소마다 입을 옷을 골라요</p><div class="row slots">${D.OUTFIT_SLOTS.map(([id, n]) => `<button class="btn ${sl === id ? '' : 'line'}" data-cslot="${id}">${n}</button>`).join('')}</div>${tiles(D.OUTFITS.filter(o => !o.pj))}
     <div class="h" style="margin-left:0">잠옷</div>${tiles(D.OUTFITS.filter(o => o.pj))}`;
 }
 function growShop() {
@@ -752,7 +757,8 @@ document.addEventListener('click', e => {
   }
   if (d.grow) { growTab = d.grow; return render(); }
   if (d.cal) { calMonth = d.cal; return render(); }
-  if (d.outfit) { st().outfit = d.outfit; St.save(); toast('갈아입었어요'); return render(); }
+  if (d.cslot) { closetSlot = d.cslot; return render(); }
+  if (d.outfit) { const sl = closetSlot || outfitSlot(); st().outfits = { ...(st().outfits || {}), [sl]: d.outfit }; St.save(); toast(`${D.OUTFIT_SLOTS.find(x => x[0] === sl)[1]} 옷을 바꿨어요`); return render(); }
   if (d.usepet) { st().pet = d.usepet; St.save(); return render(); }
   if (d.buy) {
     const it = D.SHOP.find(s => s.id === d.buy);

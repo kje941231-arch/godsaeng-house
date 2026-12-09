@@ -222,6 +222,9 @@ export const PLACES = [
   { id: 'city', name: '거리', img: 'assets/place/도시.webp', floorTop: 160 },
   { id: 'park', name: '공원', img: 'assets/place/공원.webp', floorTop: 166 },
 ];
+// 장소마다 입는 옷 (옷장에서 장소별로 바꿀 수 있음). night = 밤의 내 방
+export const PLACE_OUTFIT = { home: '00_기본', night: '20_잠옷핑크', cafe: '05_외출룩', city: '02_출근룩', park: '03_운동복' };
+export const OUTFIT_SLOTS = [['home', '내 방'], ['night', '밤'], ['cafe', '카페'], ['city', '거리'], ['park', '공원']];
 export const isDark = h => h >= 18 || h < 5;
 export const ROOM_BY_HOUR = h => (h < 9 || h >= 21) ? 'home' : h < 12 ? 'city' : h < 14 ? 'cafe' : h < 18 ? 'city' : 'park';
 
