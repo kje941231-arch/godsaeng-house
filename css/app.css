@@ -333,3 +333,6 @@ details.q[open] > summary { background: var(--panel-pink); }
 .pd .t.cont { min-height: 10px; }
 .movebtn { position: relative; overflow: hidden; font-size: 11px; padding: 0 6px; }
 .movebtn input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.pd { min-height: 64px; gap: 1px; }
+.pd .t { border-left: 2px solid var(--pink-d); padding-left: 1px; text-align: left; }
+.pd .t.trip { border-left: 0; }

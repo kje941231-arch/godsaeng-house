@@ -362,7 +362,7 @@ function renderPlan() {
   for (let d = 1; d <= days; d++) {
     const ds = `${planMonth}-${String(d).padStart(2, '0')}`, ps = St.plansOn(ds), gs = St.goalsOn(ds), wd = St.parse(ds).getDay();
     cells.push(`<button class="pd ${ds === t ? 'today' : ''} ${ds < t ? 'past' : ''} ${ps.length ? 'has' : ''} ${gs.length ? 'goal' : ''} ${wd === 0 || wd === 6 ? 'we' : ''}" data-pday="${ds}">
-      <span class="n">${d}</span>${ps.length ? `<span class="t ${nights(ps[0]) ? 'trip' : ''} ${ps[0].day < ds ? 'cont' : ''}">${ps[0].day < ds ? '' : esc(ps[0].title)}</span>` : ''}${ps.length > 1 ? `<span class="more">+${ps.length - 1}</span>` : ''}${gs.length ? '<i class="gbar"></i>' : ''}</button>`);
+      <span class="n">${d}</span>${ps.slice(0, 3).map(p => `<span class="t ${nights(p) ? 'trip' : ''} ${p.day < ds ? 'cont' : ''}">${p.day < ds ? '' : esc(p.title)}</span>`).join('')}${ps.length > 3 ? `<span class="more">+${ps.length - 3}</span>` : ''}${gs.length ? '<i class="gbar"></i>' : ''}</button>`);
   }
   const prev = St.fmt(new Date(y, m - 2, 1)).slice(0, 7), next = St.fmt(new Date(y, m, 1)).slice(0, 7);
   // 다가오는 약속 2주
@@ -395,7 +395,7 @@ function openDay(ds) {
         <div class="row"><input class="txt" id="pTime" type="time" style="width:45%"><input class="txt" id="pPlace" placeholder="장소"></div>
         <div class="row"><select class="txt" id="pLen" style="width:45%"><option value="0">당일</option><option value="1">1박 2일</option><option value="2">2박 3일</option><option value="3">3박 4일</option><option value="4">4박 5일</option><option value="x">직접 고르기</option></select>
           <input class="txt" id="pEnd" type="date" min="${ds}" style="display:none" aria-label="끝나는 날"></div>
-        ${gs.length || ps.length ? `<div class="muted" style="font-size:11px">${gs.length ? '목표 마감과 겹쳐요. ' : ''}${ps.length ? `이미 약속 ${ps.length}개가 있어요.` : ''}</div>` : ''}
+        ${gs.length || ps.length ? `<div class="muted" style="font-size:11px">${gs.length ? '목표 마감과 겹쳐요. ' : ''}${ps.length ? `이날 약속 ${ps.length}개 · 더 넣을 수 있어요` : ''}</div>` : ''}
         <button class="btn" id="pAdd">추가</button>
       </div>`;
   };
