@@ -19,11 +19,11 @@ export const STAT_ROOMS = ROOMS.filter(r => r.stat);
 
 // 일일 퀘스트 (night: 다음 날 아침 '어제' 칸에 체크하는 밤 퀘스트)
 export const DAILY = [
-  { id: 'sleep', short: '취침', icon: 'moon', name: '12시 전 취침', room: 'bed', diff: 'normal', night: true },
-  { id: 'reels', short: '릴스 X', icon: 'nophone', name: '자기 전 릴스 안 보기', room: 'bed', diff: 'normal', night: true },
-  { id: 'water', short: '물 1L', icon: 'drop', name: '물 1L', room: 'bed', diff: 'easy' },
-  { id: 'duo', short: '듀오', icon: 'book', name: '듀오링고', room: 'work', diff: 'easy' },
-  { id: 'massage', short: '경락', icon: 'spark', name: '얼굴·상체 경락', room: 'powder', diff: 'normal' },
+  { id: 'sleep', place: 'home', short: '취침', icon: 'moon', name: '12시 전 취침', room: 'bed', diff: 'normal', night: true },
+  { id: 'reels', place: 'home', short: '릴스 X', icon: 'nophone', name: '자기 전 릴스 안 보기', room: 'bed', diff: 'normal', night: true },
+  { id: 'water', place: 'home', short: '물 1L', icon: 'drop', name: '물 1L', room: 'bed', diff: 'easy' },
+  { id: 'duo', place: 'cafe', short: '듀오', icon: 'book', name: '듀오링고', room: 'work', diff: 'easy' },
+  { id: 'massage', place: 'home', short: '경락', icon: 'spark', name: '얼굴·상체 경락', room: 'powder', diff: 'normal' },
 ];
 export const DAILY_GOAL = 3; // 5개 중 3개 이상이면 달성한 날
 
@@ -203,10 +203,10 @@ export const WORDS = [
 // 오늘의 핵심: 매일 아침 이 중 하나를 골라 홈 맨 위에 크게 보여 준다.
 // kind 'timer' = 25분 집중으로 채움, 'ex' = 운동 기록으로 채움. due가 없으면 이달 말이 마감.
 export const FOCUS = [
-  { id: 'pf', name: '포트폴리오', verb: '포트폴리오 작업', room: 'work', kind: 'timer', quest: 'job', icon: 'quest' },
-  { id: 'jp', name: 'JLPT 공부', verb: '일본어 공부', room: 'work', kind: 'timer', due: '2027-07-04', icon: 'star' },
-  { id: 'ex', name: '운동', verb: '운동', room: 'bed', kind: 'ex', icon: 'run' },
-  { id: 'yt', name: '유튜브', verb: '영상 작업', room: 'work', kind: 'timer', monthly: true, icon: 'video' },
+  { id: 'pf', place: 'cafe', name: '포트폴리오', verb: '포트폴리오 작업', room: 'work', kind: 'timer', quest: 'job', icon: 'quest' },
+  { id: 'jp', place: 'cafe', name: 'JLPT 공부', verb: '일본어 공부', room: 'work', kind: 'timer', due: '2027-07-04', icon: 'star' },
+  { id: 'ex', place: 'park', name: '운동', verb: '운동', room: 'bed', kind: 'ex', icon: 'run' },
+  { id: 'yt', place: 'cafe', name: '유튜브', verb: '영상 작업', room: 'work', kind: 'timer', monthly: true, icon: 'video' },
 ];
 export const FOCUS_MIN = 25;
 export const FOCUS_XP = 30;
@@ -215,7 +215,15 @@ export const CHEER = ['잘했어!', '최고야', 'えらい!', '오늘도 한 �
 // 홈 상태 화면: 오늘 하트 (방 = 스탯). goal 점수를 채우면 하트 5개
 export const HEART_GOAL = { bed: 5, work: 4, powder: 2, living: 2 };
 // 시간대별 기본 방 (행동을 누르면 20분 동안 그 방으로)
-export const ROOM_BY_HOUR = h => (h < 4 || h >= 22) ? 'bed' : h < 8 ? 'powder' : h < 19 ? 'work' : 'living';
+// 장소: 배경 그림 한 장. floorTop = 아바타가 설 수 있는 가장 안쪽 줄(228 좌표)
+export const PLACES = [
+  { id: 'home', name: '내 방', img: 'assets/place/내방_아침.webp', night: 'assets/place/내방_밤.webp', floorTop: 168, mess: true },
+  { id: 'cafe', name: '카페', img: 'assets/place/카페.webp', floorTop: 172 },
+  { id: 'city', name: '거리', img: 'assets/place/도시.webp', floorTop: 160 },
+  { id: 'park', name: '공원', img: 'assets/place/공원.webp', floorTop: 166 },
+];
+export const isDark = h => h >= 18 || h < 5;
+export const ROOM_BY_HOUR = h => (h < 9 || h >= 21) ? 'home' : h < 12 ? 'city' : h < 14 ? 'cafe' : h < 18 ? 'city' : 'park';
 
 // 공휴일 (대체공휴일 포함). 해마다 새로 넣어야 한다. 음력 휴일·선거일은 정부 발표 기준.
 export const HOLIDAYS = {

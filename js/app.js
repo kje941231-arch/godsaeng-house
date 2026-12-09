@@ -11,7 +11,10 @@ const roomName = id => D.ROOMS.find(r => r.id === id)?.name || '';
 const st = () => St.S; // replaceState 뒤에도 최신 상태를 쓰기 위해
 
 let tab = 'home';
-let roomId = 'living';
+let roomId = 'home';
+const place = () => D.PLACES.find(p => p.id === roomId) || D.PLACES[0];
+const floor = () => ({ ...D.FLOOR, top: place().floorTop });
+const placeImg = p => (p.night && D.isDark(new Date().getHours())) ? p.night : p.img;
 let dayView = 'today';
 let growTab = 'cal';
 let calMonth = St.today().slice(0, 7);
@@ -99,9 +102,9 @@ const room = {
     return (D.OUTFITS.find(o => o.id === st().outfit) || D.OUTFITS[0]).img;
   },
   draw() {
-    const r = D.ROOMS.find(x => x.id === roomId);
+    const r = place();
     const el = this.el; el.innerHTML = '';
-    el.insertAdjacentHTML('beforeend', `<img class="bg px" src="${r.img}" alt="${r.name}">`);
+    el.insertAdjacentHTML('beforeend', `<img class="bg" src="${placeImg(r)}" alt="${r.name}">`);
     // 가구
     for (const f of D.FURNITURE[roomId] || []) {
       if (D.SHOP_FURN_IDS.has(f.id) && !St.owns(f.id)) continue;
@@ -135,7 +138,7 @@ const room = {
   },
   // 못 채운 날이 이어지면 방이 어질러진다. 오늘 3개 채우면 사라짐.
   mess(el) {
-    const lv = St.messLevel(); if (!lv || !D.ROOMS.find(r => r.id === roomId).stat) return;
+    const lv = St.messLevel(); if (!lv || !place().mess) return;
     const spots = [['dust', 40, 200, 28], ['paper', 150, 190, 18], ['dust', 196, 214, 26], ['sock', 92, 216, 15], ['can', 176, 182, 14], ['dust', 120, 186, 22], ['paper', 30, 216, 18]];
     spots.slice(0, [0, 2, 4, 7][lv]).forEach(([n, x, y, w]) => {
       const o = document.createElement('div'); o.className = 'clutter';
@@ -200,7 +203,7 @@ const room = {
       .map(f => ({ l: f.x - f.w / 2 - 6, r: f.x + f.w / 2 + 6, t: 0, b: f.y + 4 })); // 가구 뒤로는 못 감
   },
   free(x, y) {
-    const f = D.FLOOR;
+    const f = floor();
     for (let i = 0; i < 4; i++) {
       const hit = this.blocks().find(k => x > k.l && x < k.r && y > k.t && y < k.b);
       if (!hit) break;
@@ -210,7 +213,7 @@ const room = {
     return [Math.max(f.left + 20, Math.min(f.right - 20, x)), Math.max(f.top, Math.min(f.bottom, y))];
   },
   moveTo(x, y, done) {
-    const f = D.FLOOR;
+    const f = floor();
     x = Math.max(f.left + 20, Math.min(f.right - 20, x)); y = Math.max(f.top, Math.min(f.bottom, y));
     [x, y] = this.free(x, y);
     const a = this.avatar; a.classList.toggle('flip', x < this.pos.x);
@@ -224,14 +227,14 @@ const room = {
     if (this.busy) return;
     const r = this.el.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width * 228, y = (e.clientY - r.top) / r.height * 228;
-    if (y < D.FLOOR.top - 10) return;
+    if (y < floor().top - 10) return;
     this.moveTo(x, y);
   },
   wander() {
     clearTimeout(this.wanderT);
     this.wanderT = setTimeout(() => {
       if (tab === 'home' && !this.busy && document.visibilityState === 'visible') {
-        const f = D.FLOOR; this.moveTo(f.left + 20 + Math.random() * (f.right - f.left - 40), f.top + Math.random() * (f.bottom - f.top));
+        const f = floor(); this.moveTo(f.left + 20 + Math.random() * (f.right - f.left - 40), f.top + Math.random() * (f.bottom - f.top));
       }
       this.wander();
     }, 5000 + Math.random() * 6000);
@@ -303,7 +306,7 @@ function todayPlansLine() {
   return `<button class="plansline" data-tab="plan">${pix('pin')} <b>${night ? '내일' : '오늘'}</b> ${[...ps.map(planText), ...gs.map(g => `${esc(g)} 마감`)].join(' / ')}</button>`;
 }
 function statusScreen(si) {
-  const hearts = St.todayHearts(), xp = St.totalXp(), t = St.today(), rr = D.ROOMS.find(x => x.id === roomId);
+  const hearts = St.todayHearts(), xp = St.totalXp(), t = St.today(), rr = place();
   const row = (id) => { const r = D.ROOMS.find(x => x.id === id); return `<div class="hrow"><span class="hl">${r.stat}</span>${[0, 1, 2, 3, 4].map(i => pix(i < hearts[id] ? 'heart' : 'heart0', 2)).join('')}</div>`; };
   const cnt = D.DAILY.filter(q => St.isDailyDone(questDay(q), q.id)).length;
   return `<div class="sec"><div class="dev">
@@ -669,7 +672,7 @@ document.addEventListener('click', e => {
   if (d.qa) {
     const q = D.DAILY.find(x => x.id === d.qa), day = questDay(q);
     const on = St.toggleDaily(day, q.id);
-    if (on) room.force = { id: q.room, until: Date.now() + 20 * 60000 };
+    if (on) room.force = { id: q.place, until: Date.now() + 20 * 60000 };
     render();
     if (on) { afterReward(D.DIFF[q.diff].xp); room.cheer(); const si = St.streakInfo(); if (St.dailyCount(day) === 3 && si.streak > 0 && si.streak % 7 === 0) setTimeout(() => toast('7일 연속! 휴식권을 받았어요'), 600); }
     return;
@@ -686,7 +689,7 @@ document.addEventListener('click', e => {
     render(); if (on) { afterReward(D.DIFF[q.diff].xp); room.cheer(); }
     return;
   }
-  if (d.act === 'timerStart') { const f = St.focusToday(); St.timerStart(f.id); room.force = { id: f.room, until: Date.now() + 40 * 60000 }; render(); return openTimer(); }
+  if (d.act === 'timerStart') { const f = St.focusToday(); St.timerStart(f.id); room.force = { id: f.place, until: Date.now() + 40 * 60000 }; render(); return openTimer(); }
   if (d.act === 'timerOpen') return openTimer();
   if (d.act === 'timerQuit') { St.timerStop(); clearInterval(timerTick); toast('다음엔 끝까지 가 봐요'); return render(); }
   if (d.act === 'focusNext') { St.focusNext(); return render(); }
@@ -694,7 +697,7 @@ document.addEventListener('click', e => {
   if (d.ex) {
     const x = D.EXERCISE.find(v => v.id === d.ex), day = dayView === 'today' ? St.today() : St.yesterday();
     St.addEvent({ k: 'ex', ref: x.id, day, xp: D.DIFF[x.diff].xp, coin: D.DIFF[x.diff].coin, room: 'bed' });
-    room.force = { id: 'bed', until: Date.now() + 20 * 60000 }; render(); afterReward(D.DIFF[x.diff].xp); room.cheer(); return;
+    room.force = { id: 'park', until: Date.now() + 20 * 60000 }; render(); afterReward(D.DIFF[x.diff].xp); room.cheer(); return;
   }
   if (d.chk) {
     const [qid, sid, i] = d.chk.split('|'); const ss = St.stepState(qid, sid); const q = D.MAIN.find(x => x.id === qid);
@@ -831,6 +834,8 @@ function importBackup(file) {
   });
 }
 
+// 장소 그림 미리 받아 두기 (바뀔 때 빈 화면 안 보이게)
+D.PLACES.forEach(p => [p.img, p.night].filter(Boolean).forEach(u => { new Image().src = u; }));
 room.build();
 render();
 checkTimer(); if (st().timer) openTimer();
