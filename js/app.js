@@ -342,7 +342,7 @@ function tickClock() {
 // ---------- 일정: 약속 달력, 빈 날, 목표 마감과 겹침 ----------
 let planMonth = St.today().slice(0, 7);
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
-const dlabel = ds => { const d = St.parse(ds); return `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`; };
+const dlabel = ds => { const d = St.parse(ds); return `${d.getMonth() + 1}/${d.getDate()}(${D.HOLIDAYS[ds] ? '휴' : WD[d.getDay()]})`; };
 const tlabel = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${h < 12 ? '오전' : '오후'} ${(h % 12) || 12}${m ? `:${String(m).padStart(2, '0')}` : '시'}`; };
 const nights = p => p.end && p.end > p.day ? St.dayDiff(p.day, p.end) : 0;
 const planText = p => `${nights(p) ? `[${nights(p)}박${nights(p) + 1}일] ` : ''}${p.time ? tlabel(p.time) + ' ' : ''}${esc(p.title)}${p.place ? ` · ${esc(p.place)}` : ''}`;
@@ -350,7 +350,7 @@ function freeDays(month, weekendOnly) {
   const [y, m] = month.split('-').map(Number), n = new Date(y, m, 0).getDate(), t = St.today(), out = [];
   for (let d = 1; d <= n; d++) {
     const ds = `${month}-${String(d).padStart(2, '0')}`, wd = St.parse(ds).getDay();
-    if (ds < t || (weekendOnly && wd !== 0 && wd !== 6)) continue;
+    if (ds < t || (weekendOnly && wd !== 0 && wd !== 6 && !D.HOLIDAYS[ds])) continue;
     if (!St.plansOn(ds).length && !St.goalsOn(ds).length) out.push(ds);
   }
   return out;
@@ -361,12 +361,12 @@ function renderPlan() {
   let cells = Array(lead).fill('<div></div>');
   for (let d = 1; d <= days; d++) {
     const ds = `${planMonth}-${String(d).padStart(2, '0')}`, ps = St.plansOn(ds), gs = St.goalsOn(ds), wd = St.parse(ds).getDay();
-    cells.push(`<button class="pd ${ds === t ? 'today' : ''} ${ds < t ? 'past' : ''} ${ps.length ? 'has' : ''} ${gs.length ? 'goal' : ''} ${wd === 0 || wd === 6 ? 'we' : ''}" data-pday="${ds}">
-      <span class="n">${d}</span>${ps.slice(0, 3).map(p => `<span class="t ${nights(p) ? 'trip' : ''} ${p.day < ds ? 'cont' : ''}">${p.day < ds ? '' : esc(p.title)}</span>`).join('')}${ps.length > 3 ? `<span class="more">+${ps.length - 3}</span>` : ''}${gs.length ? '<i class="gbar"></i>' : ''}</button>`);
+    cells.push(`<button class="pd ${ds === t ? 'today' : ''} ${ds < t ? 'past' : ''} ${ps.length ? 'has' : ''} ${gs.length ? 'goal' : ''} ${wd === 0 || wd === 6 ? 'we' : ''} ${D.HOLIDAYS[ds] ? 'hol' : ''}" data-pday="${ds}">
+      <span class="n">${d}</span>${D.HOLIDAYS[ds] ? `<span class="hn">${D.HOLIDAYS[ds]}</span>` : ''}${ps.slice(0, 3).map(p => `<span class="t ${nights(p) ? 'trip' : ''} ${p.day < ds ? 'cont' : ''}">${p.day < ds ? '' : esc(p.title)}</span>`).join('')}${ps.length > 3 ? `<span class="more">+${ps.length - 3}</span>` : ''}${gs.length ? '<i class="gbar"></i>' : ''}</button>`);
   }
   const prev = St.fmt(new Date(y, m - 2, 1)).slice(0, 7), next = St.fmt(new Date(y, m, 1)).slice(0, 7);
   // 다가오는 약속 2주
-  const up = []; for (let i = 0; i < 14; i++) { const ds = St.addDays(t, i); St.plansOn(ds).forEach(p => { if (p.day === ds || (i === 0 && p.day < ds)) up.push([ds, p]); }); St.goalsOn(ds).forEach(g => up.push([ds, { goal: g }])); }
+  const up = []; for (let i = 0; i < 14; i++) { const ds = St.addDays(t, i); St.plansOn(ds).forEach(p => { if (p.day === ds || (i === 0 && p.day < ds)) up.push([ds, p]); }); St.goalsOn(ds).forEach(g => up.push([ds, { goal: g }])); if (D.HOLIDAYS[ds]) up.push([ds, { hol: D.HOLIDAYS[ds] }]); }
   const fAll = freeDays(planMonth), fWe = freeDays(planMonth, true);
   let h = topBar();
   h += `<div class="sec"><div class="card">
@@ -374,19 +374,19 @@ function renderPlan() {
     <div class="pcal">${['일', '월', '화', '수', '목', '금', '토'].map(x => `<div class="muted">${x}</div>`).join('')}${cells.join('')}</div>
     <div class="row muted" style="margin-top:8px;gap:12px;font-size:11px"><span><i class="key has"></i>약속</span><span><i class="key goal"></i>목표 마감</span><span>날짜를 눌러 약속 추가</span></div>
   </div></div>`;
-  h += `<div class="h">다가오는 2주</div><div class="sec"><div class="card">${up.length ? up.map(([ds, p]) => `<div class="mini"><b style="width:74px">${dlabel(ds)}</b><span class="grow">${p.goal ? `${pix('trophy')} ${esc(p.goal)} 마감` : planText(p)}</span></div>`).join('') : '<div class="muted">2주 안에 잡힌 약속이 없어요</div>'}</div></div>`;
+  h += `<div class="h">다가오는 2주</div><div class="sec"><div class="card">${up.length ? up.sort((a, b) => a[0].localeCompare(b[0])).map(([ds, p]) => `<div class="mini"><b style="width:74px">${dlabel(ds)}</b><span class="grow">${p.goal ? `${pix('trophy')} ${esc(p.goal)} 마감` : p.hol ? `<span style="color:var(--pink-ink)">${p.hol}</span>` : planText(p)}</span></div>`).join('') : '<div class="muted">2주 안에 잡힌 약속이 없어요</div>'}</div></div>`;
   h += `<div class="h">${m}월 빈 날</div><div class="sec"><div class="card">
     <div class="muted" style="font-size:11px">약속도 목표 마감도 없는 날이에요. 눌러서 복사해 카톡에 붙이세요.</div>
-    <div class="free"><b>주말</b> ${fWe.length ? fWe.map(dlabel).join(', ') : '없음'}</div>
+    <div class="free"><b>주말·휴일</b> ${fWe.length ? fWe.map(dlabel).join(', ') : '없음'}</div>
     <div class="free"><b>전체</b> ${fAll.length ? fAll.map(dlabel).join(', ') : '없음'}</div>
-    <div class="row" style="margin-top:8px"><button class="btn line grow" data-act="copyFreeWe">주말 빈 날 복사</button><button class="btn grow" data-act="copyFree">전체 복사</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn line grow" data-act="copyFreeWe">주말·휴일 복사</button><button class="btn grow" data-act="copyFree">전체 복사</button></div>
   </div></div>`;
   app.innerHTML = h;
 }
 function openDay(ds) {
   const draw = () => {
     const ps = St.plansOn(ds), gs = St.goalsOn(ds);
-    return `<h2>${dlabel(ds)}</h2>
+    return `<h2>${dlabel(ds)}</h2>${D.HOLIDAYS[ds] ? `<div class="muted" style="color:var(--pink-ink)">${D.HOLIDAYS[ds]}</div>` : ''}
       ${gs.map(g => `<div class="warnline">${pix('trophy')} ${esc(g)} 마감일이에요</div>`).join('')}
       ${ps.map(p => `<div class="mini"><span class="grow">${planText(p)}${p.day !== ds ? ` <small class="muted">(${dlabel(p.day)} 시작)</small>` : ''}</span>
         <label class="btn line movebtn">옮기기<input type="date" data-moveplan="${p.id}" value="${p.day}"></label><button class="muted" data-delplan="${p.id}">✕</button></div>`).join('') || '<p class="muted">아직 약속이 없어요</p>'}

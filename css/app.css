@@ -336,3 +336,5 @@ details.q[open] > summary { background: var(--panel-pink); }
 .pd { min-height: 64px; gap: 1px; }
 .pd .t { border-left: 2px solid var(--pink-d); padding-left: 1px; text-align: left; }
 .pd .t.trip { border-left: 0; }
+.pd.hol .n { color: #d9466f; }
+.pd .hn { font-size: 8px; color: #d9466f; line-height: 1.1; white-space: nowrap; overflow: hidden; }
