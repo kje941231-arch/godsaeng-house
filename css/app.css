@@ -367,3 +367,5 @@ textarea.txt { border: 0; box-shadow: 0 0 0 2px #e3b6c4; padding: 8px; backgroun
 .dayseg button { flex: 1; padding: 5px 0; font: inherit; font-size: 12px; background: #fff; color: #777; border: 2px solid #ddd; }
 .dayseg button.on { border-color: #d9466f; background: #fde7ee; color: #b3305a; }
 .dbtns.yday .qa { background: #f4f0f2; }
+.oldbk summary { cursor: pointer; text-align: left; font-size: 12px; }
+.oldbk[open] summary { margin-bottom: 6px; }

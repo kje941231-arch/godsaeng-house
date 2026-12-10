@@ -779,15 +779,13 @@ function syncCard() {
 }
 function renderSettings() {
   app.innerHTML = topBar() + `<div class="h">서버 자동 저장</div><div class="sec"><div class="card">${syncCard()}</div></div>
-    <div class="h">백업 파일</div><div class="sec"><div class="card">
-    <p class="muted" style="margin-top:0;text-align:left">기록은 이 휴대폰에만 저장돼요. <b>백업 보내기</b>를 누르고 구글 드라이브나 카톡 ‘나와의 채팅’을 고르면 안전하게 보관돼요.<br><br><b>새 휴대폰에서는</b> 앱을 설치하고 설정 → <b>불러오기</b>에서 그 백업 파일을 고르면 그대로 돌아와요.</p>
-    <div class="muted">마지막 백업: ${st().lastBackup || '아직 없음'}</div>
-    <div class="row" style="margin-top:10px"><button class="btn" data-act="export">백업 보내기</button>
-    <label class="btn line">불러오기<input type="file" id="importIn" hidden></label></div><button class="btn line" data-act="pastePlans" style="margin-top:8px">일정 붙여넣기</button></div></div>
+    <div class="sec"><details class="card oldbk"><summary class="muted">파일로 옮기기 (예전 방식)</summary>
+    <p class="muted" style="text-align:left">서버 자동 저장을 쓰면 필요 없어요. 예전에 받아 둔 백업 파일이나 일정을 넣을 때만 써요.</p>
+    <div class="row"><label class="btn line">파일 불러오기<input type="file" id="importIn" hidden></label><button class="btn line" data-act="pastePlans">일정 붙여넣기</button></div></details></div>
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       매일 밤 10시에 ntfy 앱으로 '오늘 정리할 시간' 알림이 와요. 알림을 누르면 갓생 하우스가 열려요. 안 오면 ntfy 앱에서 구독이 켜져 있는지, 휴대폰 설정에서 ntfy 알림이 허용돼 있는지 확인해 주세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-9 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-10 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------
