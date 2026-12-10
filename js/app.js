@@ -335,16 +335,22 @@ function renderHome() {
 
 // ---------- 상태 화면: 날짜·시간, 오늘 하트, 방, 기분, 일일 퀘스트 버튼 ----------
 const questDay = q => dayView === 'yesterday' ? St.yesterday() : St.today(); // 어제 건 '어제' 버튼으로 따로 체크
+// FEELING: 상태마다 멘트 여러 개, 한 시간마다 바뀐다 (화면이 다시 그려질 때마다 바뀌면 정신없으니까)
+const MOODS = {
+  focus: ['집중 모드 ON', '방해 금지 중', '지금 몰입 중이야', '말 걸지 마… 아니 걸어도 돼'],
+  mess: ['N일째 방치 중…', 'N일째 먼지 쌓이는 중', '나 여기 있어… N일째…', '방이 날 부른다 (N일째)'],
+  back: ['어제는 쉬었으니 오늘은!', '다시 시작하면 되지 뭐', '어제는 어제, 오늘은 오늘', '리셋 완료, 출발!'],
+  top: ['오늘 완전 갓생', '오늘 나 좀 멋있다', '갓생 그 자체', '이 기세 그대로!', '오늘의 MVP는 나'],
+  good: ['갓생 모드 ON', '슬슬 시동 걸렸다', '오늘 좀 되는 날', '리듬 탔어!', '이대로만 가자'],
+  warm: ['시동 거는 중', '천천히 예열 중', '한 칸씩 가는 중', '나쁘지 않은 출발', '조금씩 굴러가는 중'],
+  night: ['하루 끝, 정리할 시간', '오늘도 수고했어', '폰 내려놓을 시간', '이불이 부른다', '내일의 나에게 토스'],
+  sleepy: ['아직 잠이 덜 깸', '눈 반쯤 뜬 상태', '로딩 중… 잠시만', '커피가 필요해', '일단 물부터 마시자'],
+};
 function mood(hearts, si) {
   const sum = Object.values(hearts).reduce((a, b) => a + b, 0), mess = St.messLevel(), hr = new Date().getHours();
-  if (st().timer) return '집중 모드 ON';
-  if (mess >= 2) return `${mess}일째 방치 중…`;
-  if (mess === 1 && sum < 5) return '어제는 쉬었으니 오늘은!';
-  if (sum >= 16) return '오늘 완전 갓생';
-  if (sum >= 10) return '갓생 모드 ON';
-  if (sum >= 4) return '시동 거는 중';
-  if (hr >= 20 || hr < 4) return '하루 끝, 정리할 시간';
-  return '아직 잠이 덜 깸';
+  const key = st().timer ? 'focus' : mess >= 2 ? 'mess' : (mess === 1 && sum < 5) ? 'back' : sum >= 16 ? 'top' : sum >= 10 ? 'good' : sum >= 4 ? 'warm' : (hr >= 20 || hr < 4) ? 'night' : 'sleepy';
+  const list = MOODS[key], seed = [...St.today()].reduce((a, c) => a + c.charCodeAt(0), 0) + hr;
+  return list[seed % list.length].replace('N', mess);
 }
 function todayPlansLine() {
   const night = isNight(), ds = night ? St.addDays(St.today(), 1) : St.today();
@@ -895,7 +901,7 @@ function renderSettings() {
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       매일 밤 10시에 ntfy 앱으로 '오늘 정리할 시간' 알림이 와요. 알림을 누르면 갓생 하우스가 열려요. 안 오면 ntfy 앱에서 구독이 켜져 있는지, 휴대폰 설정에서 ntfy 알림이 허용돼 있는지 확인해 주세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-27 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-28 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------
