@@ -304,8 +304,7 @@ function renderHome() {
 }
 
 // ---------- 상태 화면: 날짜·시간, 오늘 하트, 방, 기분, 일일 퀘스트 버튼 ----------
-const nightQuestDay = () => { const hr = new Date().getHours(); return hr >= 4 && hr < 15 ? St.yesterday() : St.today(); }; // 밤 퀘스트는 다음 날 오후 3시까지 '어제'로
-const questDay = q => dayView === 'yesterday' ? St.yesterday() : q.night ? nightQuestDay() : St.today();
+const questDay = q => dayView === 'yesterday' ? St.yesterday() : St.today(); // 어제 건 '어제' 버튼으로 따로 체크
 function mood(hearts, si) {
   const sum = Object.values(hearts).reduce((a, b) => a + b, 0), mess = St.messLevel(), hr = new Date().getHours();
   if (st().timer) return '집중 모드 ON';
@@ -347,8 +346,8 @@ function statusScreen(si) {
     <div class="feel">FEELING : ${esc(mood(hearts, si))} ${pix('heart', 2)}</div>
     <div class="dayseg"><button class="${dayView === 'yesterday' ? '' : 'on'}" data-day="today">오늘</button><button class="${dayView === 'yesterday' ? 'on' : ''}" data-day="yesterday">어제 ${dlabel(St.yesterday())}</button></div>
     <div class="dbtns ${dayView === 'yesterday' ? 'yday' : ''}">${D.DAILY.map(q => {
-      const done = St.isDailyDone(questDay(q), q.id), yest = dayView !== 'yesterday' && q.night && questDay(q) !== St.today();
-      return `<button class="qa ${done ? 'done' : ''}" data-qa="${q.id}">${pix(q.icon, 3)}<span>${q.short}</span>${yest ? '<em>어제</em>' : ''}</button>`;
+      const done = St.isDailyDone(questDay(q), q.id);
+      return `<button class="qa ${done ? 'done' : ''}" data-qa="${q.id}">${pix(q.icon, 3)}<span>${q.short}</span></button>`;
     }).join('')}</div>
     <div class="dfoot">일일 퀘스트 ${cnt}/${D.DAILY.length} · ${dayView === 'yesterday' ? '어제 ' : ''}${cnt >= D.DAILY_GOAL ? (dayView === 'yesterday' ? '달성 ✓' : '오늘 달성 ✓') : `${D.DAILY_GOAL - cnt}개 더 하면 달성`}</div>
   </div></div>`;
@@ -544,7 +543,7 @@ function renderQuests() {
   const yt = St.findEvents(e => e.k === 'yt' && St.monthId(e.day) === mo).length;
   const sv = St.savedInMonth(mo);
   let h = topBar();
-  h += `<div class="h">일일 퀘스트</div><div class="sec"><div class="card">${D.DAILY.map(q => `<div class="mini dq" data-editdaily="${q.id}"><span class="dqi">${pix(q.icon || 'star', 3)}</span><span class="grow">${esc(q.name)}<div class="muted" style="font-size:11px">${(D.STAT_ROOMS.find(r => r.id === q.room) || {}).stat || ''} · ${D.DIFF[q.diff].label} ${D.DIFF[q.diff].xp}XP${q.night ? ' · 자기 전' : ''}</div></span><span class="muted">수정 ›</span></div>`).join('')}
+  h += `<div class="h">일일 퀘스트</div><div class="sec"><div class="card">${D.DAILY.map(q => `<div class="mini dq" data-editdaily="${q.id}"><span class="dqi">${pix(q.icon || 'star', 3)}</span><span class="grow">${esc(q.name)}<div class="muted" style="font-size:11px">${(D.STAT_ROOMS.find(r => r.id === q.room) || {}).stat || ''} · ${D.DIFF[q.diff].label} ${D.DIFF[q.diff].xp}XP</div></span><span class="muted">수정 ›</span></div>`).join('')}
     <button class="btn line" data-editdaily="" style="margin-top:8px;width:100%">+ 일일 퀘스트 추가</button></div></div>`;
   h += `<div class="h">주간·월간</div><div class="sec">
     <div class="card row"><div class="grow"><b>${pix('broom')} 대청소</b><div class="muted">이번 주 ${cleanDone}/1 · 50XP</div></div>
@@ -619,7 +618,6 @@ function openDaily(id) {
     ${chips('dqDiff', '난이도', Object.entries(D.DIFF).map(([k, v]) => [k, `${v.label} ${v.xp}XP`]), q.diff)}
     ${chips('dqPlace', '누르면 가는 곳', D.PLACES.map(p => [p.id, p.name]), q.place || 'home')}
     ${chips('dqAct', '하는 행동', ACTS, q.act || '')}
-    <label class="row muted" style="font-size:12px"><input type="checkbox" id="dqNight" ${q.night ? 'checked' : ''}> 자기 전 퀘스트 (오후 3시 전에 누르면 어제 기록)</label>
     <div class="row"><button class="btn" id="dqSave">저장</button>${id ? '<button class="btn line" id="dqDel">삭제</button>' : ''}</div></div>`);
   m.addEventListener('click', e => {
     const ip = e.target.closest('[data-ip]');
@@ -627,7 +625,7 @@ function openDaily(id) {
     const v = s => fval(m, s);
     if (e.target.id === 'dqSave') {
       const name = v('#dqName').trim(); if (!name) return toast('퀘스트 이름을 적어 주세요');
-      Object.assign(q, { name, short: v('#dqShort').trim() || name.slice(0, 4), icon, room: v('#dqRoom'), diff: v('#dqDiff'), place: v('#dqPlace'), act: v('#dqAct'), night: m.querySelector('#dqNight').checked });
+      Object.assign(q, { name, short: v('#dqShort').trim() || name.slice(0, 4), icon, room: v('#dqRoom'), diff: v('#dqDiff'), place: v('#dqPlace'), act: v('#dqAct') });
       if (!D.DAILY.includes(q)) D.DAILY.push(q);
       saveDaily(); m.remove(); toast('저장했어요'); render();
     }
@@ -782,7 +780,7 @@ function renderSettings() {
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       앱이 직접 알림을 보내지 않아요. 갤럭시 <b>설정 → 모드 및 루틴 → 루틴</b>에서 '밤 11시'가 되면 '앱 열기 → 갓생 하우스'를 실행하도록 만들거나, 시계 앱 알람 이름을 '갓생 하우스 체크'로 맞춰 두세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-4 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-5 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------
