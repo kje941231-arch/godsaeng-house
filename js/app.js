@@ -284,13 +284,13 @@ const UPGRADE_IMG = {
 // ---------- 홈 ----------
 function renderHome() {
   const si = St.streakInfo();
-  const backupOld = !st().lastBackup || St.dayDiff(st().lastBackup, St.today()) >= 30;
+  const backupOld = !st().lastBackup || St.dayDiff(st().lastBackup, St.today()) >= 7;
   // 방은 시간대·방금 한 행동에 맞춰 자동으로
   const want = room.force && Date.now() < room.force.until ? room.force.id : D.ROOM_BY_HOUR(new Date().getHours());
   if (want !== roomId) { roomId = want; room.shower = false; const [x, y] = room.free(114, 210); room.pos = { x, y }; room.place(true); }
   let h = '';
   if (si.canRestYesterday) h += `<div class="sec"><div class="banner warn"><span class="grow">어제 3개를 못 채웠어요. 휴식권으로 메울까요?</span><button class="btn soft" data-act="rest">휴식권 쓰기</button></div></div>`;
-  if (backupOld && St.dayDiff(st().start, St.today()) >= 30) h += `<div class="sec"><div class="banner warn"><span class="grow">백업한 지 30일이 넘었어요</span><button class="btn line" data-go="settings">백업하기</button></div></div>`;
+  if (backupOld && St.dayDiff(st().start, St.today()) >= 7) h += `<div class="sec"><div class="banner warn"><span class="grow">${st().lastBackup ? '백업한 지 일주일이 넘었어요' : '아직 백업을 안 했어요'}</span><button class="btn line" data-go="settings">백업하기</button></div></div>`;
   h += statusScreen(si);
   h += isNight() ? nightCard() : focusCard();
   h += `<div class="sec"><div class="card excard"><div class="tag">운동 기록</div><div class="row"><span class="grow"></span><span class="muted">${exToday(St.today())}</span></div>
@@ -773,14 +773,14 @@ function growWork() {
 // ---------- 설정 ----------
 function renderSettings() {
   app.innerHTML = topBar() + `<div class="h">백업</div><div class="sec"><div class="card">
-    <p class="muted" style="margin-top:0">기록은 이 휴대폰 브라우저에만 저장돼요. 브라우저 데이터를 지우거나 휴대폰을 바꾸기 전에 꼭 백업하세요.</p>
+    <p class="muted" style="margin-top:0;text-align:left">기록은 이 휴대폰에만 저장돼요. <b>백업 보내기</b>를 누르고 구글 드라이브나 카톡 ‘나와의 채팅’을 고르면 안전하게 보관돼요. 일주일에 한 번 홈에서 알려 줄게요.<br><br><b>새 휴대폰에서는</b> 앱을 설치하고 설정 → <b>불러오기</b>에서 그 백업 파일을 고르면 그대로 돌아와요.</p>
     <div class="muted">마지막 백업: ${st().lastBackup || '아직 없음'}</div>
-    <div class="row" style="margin-top:10px"><button class="btn" data-act="export">백업 파일 내보내기</button>
+    <div class="row" style="margin-top:10px"><button class="btn" data-act="export">백업 보내기</button>
     <label class="btn line">불러오기<input type="file" id="importIn" hidden></label></div><button class="btn line" data-act="pastePlans" style="margin-top:8px">일정 붙여넣기</button></div></div>
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       매일 밤 10시에 ntfy 앱으로 '오늘 정리할 시간' 알림이 와요. 알림을 누르면 갓생 하우스가 열려요. 안 오면 ntfy 앱에서 구독이 켜져 있는지, 휴대폰 설정에서 ntfy 알림이 허용돼 있는지 확인해 주세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-6 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-7 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------
@@ -953,10 +953,16 @@ function act(a) {
   if (a === 'vibe') { st().settings.vibe = !st().settings.vibe; St.save(); return render(); }
   if (a === 'pastePlans') { const t = prompt('받은 일정 글자를 통째로 붙여넣어 주세요'); if (t) importBackup(t.trim()); return; }
   if (a === 'export') {
-    st().lastBackup = t; St.save();
-    const blob = new Blob([JSON.stringify(st())], { type: 'application/json' });
-    const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `갓생하우스-백업-${t}.json`; link.click();
-    toast('백업 파일을 저장했어요'); return render();
+    // 휴대폰 공유 창으로 구글 드라이브·카톡 '나와의 채팅'에 바로 보낸다. 안 되면 파일로 저장
+    const name = `갓생하우스-백업-${t}.json`, txt = JSON.stringify({ ...st(), lastBackup: t });
+    const file = new File([txt], name, { type: 'application/json' });
+    const done = () => { st().lastBackup = t; St.save(); render(); };
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: '갓생 하우스 백업' }).then(() => { done(); toast('백업을 보냈어요'); }, () => toast('백업을 보내지 않았어요'));
+      return;
+    }
+    const link = document.createElement('a'); link.href = URL.createObjectURL(file); link.download = name; link.click();
+    done(); toast('백업 파일을 저장했어요'); return;
   }
 }
 function celebrateQuest(q) {
