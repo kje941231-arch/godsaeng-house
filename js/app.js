@@ -773,7 +773,7 @@ function renderSettings() {
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       앱이 직접 알림을 보내지 않아요. 갤럭시 <b>설정 → 모드 및 루틴 → 루틴</b>에서 '밤 11시'가 되면 '앱 열기 → 갓생 하우스'를 실행하도록 만들거나, 시계 앱 알람 이름을 '갓생 하우스 체크'로 맞춰 두세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-2 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------
