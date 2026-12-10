@@ -244,7 +244,7 @@ export const FAME_COLS = [29.6, 44.4, 58.7, 73.6], FAME_ROWS = [30.2, 41.2, 51.5
 // 계절: 3~5월 봄, 6~8월 여름, 9~11월 가을, 12~2월 겨울
 export const season = (m = new Date().getMonth() + 1) => m >= 3 && m <= 5 ? 'spring' : m <= 8 && m >= 6 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter';
 // 크리스마스 트리: 12/1~12/25에만 나온다. x·y는 방 좌표(228칸)에서 트리 밑동 가운데, w는 너비
-export const XMAS_TREE = { at: { home: { x: 200, y: 192, w: 54 }, city: { x: 32, y: 204, w: 56 }, park: { x: 194, y: 206, w: 60 }, cafe: { x: 28, y: 200, w: 52 } } };
+export const XMAS_TREE = { at: { home: { x: 198, y: 194, w: 64 }, city: { x: 36, y: 206, w: 66 }, park: { x: 192, y: 208, w: 72 }, cafe: { x: 32, y: 202, w: 62 } } };
 export const isXmas = (d = new Date()) => d.getMonth() === 11 && d.getDate() <= 25;
 export const isDark = h => h >= 18 || h < 5;
 export const ROOM_BY_HOUR = h => (h < 9 || h >= 21) ? 'home' : h < 12 ? 'city' : h < 14 ? 'cafe' : h < 18 ? 'city' : 'park';
