@@ -261,7 +261,6 @@ export function todayHearts() { // 이름은 그대로, 이번 주(월요일 새
     const d = e.day || dayOfMs(e.at); if (!inWeek(d) || !(e.room in pts)) continue;
     pts[e.room] += e.k === 'daily' ? ({ easy: 1, normal: 2, hard: 3 }[DAILY.find(q => q.id === e.ref)?.diff] || 1) : (PTS[e.k] ?? 1);
   }
-  if (S.savings.some(v => inWeek(v.day))) pts.living += 2;
   pts.powder += (S.dressDays || (S.dressDay ? [S.dressDay] : [])).filter(inWeek).length; // 옷 갈아입은 날마다 매력 1점
   const out = {}; for (const k in pts) out[k] = Math.min(5, Math.round(pts[k] / HEART_GOAL[k] * 5));
   return out;
