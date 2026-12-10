@@ -326,9 +326,6 @@ function renderHome() {
   if (si.canRestYesterday) h += `<div class="sec"><div class="banner warn"><span class="grow">어제 3개를 못 채웠어요. 휴식권으로 메울까요?</span><button class="btn soft" data-act="rest">휴식권 쓰기</button></div></div>`;
   h += statusScreen(si);
   h += isNight() ? nightCard() : focusCard();
-  h += `<div class="sec"><div class="card excard"><div class="tag">운동 기록</div><div class="row"><span class="grow"></span><span class="muted">${exToday(St.today())}</span></div>
-    <div class="row" style="margin-top:8px">${D.EXERCISE.map(x => `<button class="btn line grow" data-ex="${x.id}">${x.label}<br><small class="muted">${D.DIFF[x.diff].xp}XP</small></button>`).join('')}</div>
-  </div></div>`;
   app.innerHTML = h;
   $('#roomSlot').appendChild(room.el);
   room.draw();
@@ -577,6 +574,10 @@ function renderQuests() {
   let h = topBar();
   h += `<div class="h">일일 퀘스트</div><div class="sec"><div class="card">${D.DAILY.map(q => `<div class="mini dq" data-editdaily="${q.id}"><span class="dqi">${pix(q.icon || 'star', 3)}</span><span class="grow">${esc(q.name)}<div class="muted" style="font-size:11px">${(D.STAT_ROOMS.find(r => r.id === q.room) || {}).stat || ''} · ${D.DIFF[q.diff].label} ${D.DIFF[q.diff].xp}XP</div></span><span class="muted">수정 ›</span></div>`).join('')}
     <button class="btn line" data-editdaily="" style="margin-top:8px;width:100%">+ 일일 퀘스트 추가</button></div></div>`;
+  // 운동 기록 (가끔 하니까 홈 대신 여기)
+  h += `<div class="h">운동 기록</div><div class="sec"><div class="card excard"><div class="row"><span class="grow"></span><span class="muted">${exToday(St.today())}</span></div>
+    <div class="row" style="margin-top:8px">${D.EXERCISE.map(x => `<button class="btn line grow" data-ex="${x.id}">${x.label}<br><small class="muted">${D.DIFF[x.diff].xp}XP</small></button>`).join('')}</div>
+  </div></div>`;
   h += `<div class="h">주간·월간</div><div class="sec">
     <div class="card row"><div class="grow"><b>${pix('broom')} 대청소</b><div class="muted">이번 주 ${cleanDone}/1 · 50XP</div></div>
       <button class="btn ${cleanDone ? 'line' : ''}" data-act="clean">${cleanDone ? '취소' : '했어요'}</button></div>
@@ -894,7 +895,7 @@ function renderSettings() {
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       매일 밤 10시에 ntfy 앱으로 '오늘 정리할 시간' 알림이 와요. 알림을 누르면 갓생 하우스가 열려요. 안 오면 ntfy 앱에서 구독이 켜져 있는지, 휴대폰 설정에서 ntfy 알림이 허용돼 있는지 확인해 주세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-24 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-25 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------
