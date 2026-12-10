@@ -226,7 +226,8 @@ export const SILLY = [
 export const CHEER = ['잘했어!', '최고야', 'えらい!', '오늘도 한 칸', '멋져요', 'すごい!'];
 
 // 홈 상태 화면: 오늘 하트 (방 = 스탯). goal 점수를 채우면 하트 5개
-export const HEART_GOAL = { bed: 5, work: 4, powder: 2, living: 2 };
+// 일주일 목표 점수: 체력 하루 4점×5일, 지성 듀오 매일+집중 몇 번, 매력 경락 3번+옷 4일, 살림 대청소+저축
+export const HEART_GOAL = { bed: 20, work: 14, powder: 10, living: 4 };
 // 시간대별 기본 방 (행동을 누르면 20분 동안 그 방으로)
 // 장소: 배경 그림 한 장. floorTop = 아바타가 설 수 있는 가장 안쪽 줄(228 좌표)
 export const PLACES = [

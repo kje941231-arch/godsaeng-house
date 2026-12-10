@@ -253,16 +253,17 @@ export function messLevel() {
 import { HEART_GOAL } from './data.js';
 const dayOfMs = ms => fmt(new Date(ms - 4 * 3600 * 1000));
 const PTS = { ex: 2, focus: 2, check: 1, attempt: 1, weekly: 2, yt: 2, saving: 2, oneoff: 1, step: 0, quest: 0 };
-export function todayHearts() {
-  const t = today(), pts = { bed: 0, work: 0, powder: 0, living: 0 };
+export function markDressed() { const t = today(); const a = (S.dressDays || (S.dressDay ? [S.dressDay] : [])).filter(d => d !== t).slice(-13); S.dressDays = [...a, t]; delete S.dressDay; }
+export function todayHearts() { // 이름은 그대로, 이번 주(월요일 새벽 4시부터) 한 일로 채워진다
+  const t = today(), wk = weekId(t), pts = { bed: 0, work: 0, powder: 0, living: 0 };
+  const inWeek = d => d <= t && weekId(d) === wk;
   for (const e of S.events) {
-    const d = e.day || dayOfMs(e.at); /* 어제 칸에 체크한 건 어제 하트로 */ if (d !== t || !(e.room in pts)) continue;
+    const d = e.day || dayOfMs(e.at); if (!inWeek(d) || !(e.room in pts)) continue;
     pts[e.room] += e.k === 'daily' ? ({ easy: 1, normal: 2, hard: 3 }[DAILY.find(q => q.id === e.ref)?.diff] || 1) : (PTS[e.k] ?? 1);
   }
-  if (S.savings.some(v => v.day === t)) pts.living += 2;
+  if (S.savings.some(v => inWeek(v.day))) pts.living += 2;
+  pts.powder += (S.dressDays || (S.dressDay ? [S.dressDay] : [])).filter(inWeek).length; // 옷 갈아입은 날마다 매력 1점
   const out = {}; for (const k in pts) out[k] = Math.min(5, Math.round(pts[k] / HEART_GOAL[k] * 5));
-  // 매력: 경락(2점)은 3칸까지, 오늘 옷을 갈아입으면 +2칸
-  out.powder = Math.min(5, Math.min(3, Math.round(pts.powder / HEART_GOAL.powder * 3)) + (S.dressDay === t ? 2 : 0));
   return out;
 }
 
