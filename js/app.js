@@ -305,7 +305,7 @@ function renderHome() {
 
 // ---------- 상태 화면: 날짜·시간, 오늘 하트, 방, 기분, 일일 퀘스트 버튼 ----------
 const nightQuestDay = () => { const hr = new Date().getHours(); return hr >= 4 && hr < 15 ? St.yesterday() : St.today(); }; // 밤 퀘스트는 다음 날 오후 3시까지 '어제'로
-const questDay = q => q.night ? nightQuestDay() : St.today();
+const questDay = q => dayView === 'yesterday' ? St.yesterday() : q.night ? nightQuestDay() : St.today();
 function mood(hearts, si) {
   const sum = Object.values(hearts).reduce((a, b) => a + b, 0), mess = St.messLevel(), hr = new Date().getHours();
   if (st().timer) return '집중 모드 ON';
@@ -345,11 +345,12 @@ function statusScreen(si) {
     <div class="droom"><div id="roomSlot"></div><span class="rname">${rr.name}</span></div>
     ${todayPlansLine()}
     <div class="feel">FEELING : ${esc(mood(hearts, si))} ${pix('heart', 2)}</div>
-    <div class="dbtns">${D.DAILY.map(q => {
-      const done = St.isDailyDone(questDay(q), q.id), yest = q.night && questDay(q) !== St.today();
+    <div class="dayseg"><button class="${dayView === 'yesterday' ? '' : 'on'}" data-day="today">오늘</button><button class="${dayView === 'yesterday' ? 'on' : ''}" data-day="yesterday">어제 ${dlabel(St.yesterday())}</button></div>
+    <div class="dbtns ${dayView === 'yesterday' ? 'yday' : ''}">${D.DAILY.map(q => {
+      const done = St.isDailyDone(questDay(q), q.id), yest = dayView !== 'yesterday' && q.night && questDay(q) !== St.today();
       return `<button class="qa ${done ? 'done' : ''}" data-qa="${q.id}">${pix(q.icon, 3)}<span>${q.short}</span>${yest ? '<em>어제</em>' : ''}</button>`;
     }).join('')}</div>
-    <div class="dfoot">일일 퀘스트 ${cnt}/${D.DAILY.length} · ${cnt >= D.DAILY_GOAL ? '오늘 달성 ✓' : `${D.DAILY_GOAL - cnt}개 더 하면 달성`}</div>
+    <div class="dfoot">일일 퀘스트 ${cnt}/${D.DAILY.length} · ${dayView === 'yesterday' ? '어제 ' : ''}${cnt >= D.DAILY_GOAL ? (dayView === 'yesterday' ? '달성 ✓' : '오늘 달성 ✓') : `${D.DAILY_GOAL - cnt}개 더 하면 달성`}</div>
   </div></div>`;
 }
 let clockT = null;
@@ -781,7 +782,7 @@ function renderSettings() {
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       앱이 직접 알림을 보내지 않아요. 갤럭시 <b>설정 → 모드 및 루틴 → 루틴</b>에서 '밤 11시'가 되면 '앱 열기 → 갓생 하우스'를 실행하도록 만들거나, 시계 앱 알람 이름을 '갓생 하우스 체크'로 맞춰 두세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-3 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-4 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------
@@ -804,7 +805,7 @@ document.addEventListener('click', e => {
     if (+n > 0) { St.addEvent({ k: 'rep', ref: id, day: t, xp: r.xp, room: r.room, pct: 100 }); render(); return afterReward(r.xp); }
     const ev = St.findEvents(e => e.k === 'rep' && e.ref === id && repIn(r, e.day)).pop(); if (ev) St.removeEvents(e => e.id === ev.id); return render();
   }
-  if (d.tab || d.go) { tab = d.tab || d.go; window.scrollTo(0, 0); return render(); }
+  if (d.tab || d.go) { tab = d.tab || d.go; dayView = 'today'; window.scrollTo(0, 0); return render(); }
   if (d.room) { if (roomId !== d.room) { roomId = d.room; room.shower = false; const [x, y] = room.free(114, 210); room.pos = { x, y }; room.place(true); } return render(); }
   if (d.day) { dayView = d.day; return render(); }
   if (d.pday) return openDay(d.pday);

@@ -363,3 +363,7 @@ input.date { min-width: 128px; flex-shrink: 0; padding: 2px 8px; box-sizing: bor
 .chips button { flex: 1 0 auto; min-width: 56px; padding: 7px 8px; font: inherit; font-size: 12px; background: #fff; color: #555; border: 2px solid #ddd; }
 .chips button.on { border-color: #d9466f; background: #fde7ee; color: #b3305a; }
 textarea.txt { border: 0; box-shadow: 0 0 0 2px #e3b6c4; padding: 8px; background: #fff; }
+.dayseg { display: flex; gap: 4px; margin: 6px 0 4px; }
+.dayseg button { flex: 1; padding: 5px 0; font: inherit; font-size: 12px; background: #fff; color: #777; border: 2px solid #ddd; }
+.dayseg button.on { border-color: #d9466f; background: #fde7ee; color: #b3305a; }
+.dbtns.yday .qa { background: #f4f0f2; }
