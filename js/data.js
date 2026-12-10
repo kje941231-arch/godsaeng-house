@@ -219,8 +219,8 @@ export const HEART_GOAL = { bed: 5, work: 4, powder: 2, living: 2 };
 export const PLACES = [
   { id: 'home', name: '내 방', img: 'assets/place/내방_아침.webp', night: 'assets/place/내방_밤.webp', floorTop: 168, mess: true },
   { id: 'cafe', name: '카페', img: 'assets/place/카페.webp', floorTop: 172 },
-  { id: 'city', name: '거리', img: 'assets/place/도시.webp', floorTop: 160 },
-  { id: 'park', name: '공원', img: 'assets/place/공원.webp', floorTop: 166 },
+  { id: 'city', name: '거리', img: 'assets/place/도시.webp', floorTop: 160, seasons: { spring: 'assets/place/거리_봄.webp', summer: 'assets/place/도시.webp', autumn: 'assets/place/거리_가을.webp', winter: 'assets/place/거리_겨울.webp' } },
+  { id: 'park', name: '공원', img: 'assets/place/공원.webp', floorTop: 166, seasons: { spring: 'assets/place/공원.webp', summer: 'assets/place/공원_여름.webp', autumn: 'assets/place/공원_가을.webp', winter: 'assets/place/공원_겨울.webp' } },
   { id: 'fame', name: '명예의 전당', img: 'assets/place/명예의전당.webp', floorTop: 172 },
 ];
 // 장소마다 입는 옷 (옷장에서 장소별로 바꿀 수 있음). night = 밤의 내 방
@@ -228,6 +228,8 @@ export const PLACE_OUTFIT = { home: '00_기본', night: '20_잠옷핑크', cafe:
 export const OUTFIT_SLOTS = [['home', '내 방'], ['night', '밤'], ['cafe', '카페'], ['city', '거리'], ['park', '공원'], ['fame', '명예의 전당']];
 // 명예의 전당 선반 12칸 (그림 기준 %: 가운데 x, 선반 바닥 y). 왼쪽 위부터 오른쪽으로
 export const FAME_COLS = [29.6, 44.4, 58.7, 73.6], FAME_ROWS = [30.2, 41.2, 51.5];
+// 계절: 3~5월 봄, 6~8월 여름, 9~11월 가을, 12~2월 겨울
+export const season = (m = new Date().getMonth() + 1) => m >= 3 && m <= 5 ? 'spring' : m <= 8 && m >= 6 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter';
 export const isDark = h => h >= 18 || h < 5;
 export const ROOM_BY_HOUR = h => (h < 9 || h >= 21) ? 'home' : h < 12 ? 'city' : h < 14 ? 'cafe' : h < 18 ? 'city' : 'park';
 

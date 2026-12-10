@@ -19,7 +19,7 @@ const outfitSlot = () => roomId === 'home' && D.isDark(new Date().getHours()) ? 
 const outfitOf = slot => (st().outfits || {})[slot] || st().outfit || D.PLACE_OUTFIT[slot];
 const curOutfit = () => D.OUTFITS.find(o => o.id === outfitOf(outfitSlot())) || D.OUTFITS[0];
 let closetSlot = null;
-const placeImg = p => (p.night && D.isDark(new Date().getHours())) ? p.night : p.img;
+const placeImg = p => (p.night && D.isDark(new Date().getHours())) ? p.night : (p.seasons && p.seasons[D.season()]) || p.img;
 let dayView = 'today', placeMenu = false;
 let growTab = 'cal';
 let calMonth = St.today().slice(0, 7);
@@ -829,7 +829,7 @@ function renderSettings() {
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       매일 밤 10시에 ntfy 앱으로 '오늘 정리할 시간' 알림이 와요. 알림을 누르면 갓생 하우스가 열려요. 안 오면 ntfy 앱에서 구독이 켜져 있는지, 휴대폰 설정에서 ntfy 알림이 허용돼 있는지 확인해 주세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-13 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-14 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------
@@ -1045,7 +1045,7 @@ function importBackup(file) {
 }
 
 // 장소 그림 미리 받아 두기 (바뀔 때 빈 화면 안 보이게)
-D.PLACES.forEach(p => [p.img, p.night].filter(Boolean).forEach(u => { new Image().src = u; }));
+D.PLACES.forEach(p => [placeImg(p), p.night].filter(Boolean).forEach(u => { new Image().src = u; }));
 // 내가 고친 일일 퀘스트가 있으면 기본 목록 대신 쓴다
 if (st().daily) D.DAILY.splice(0, D.DAILY.length, ...st().daily);
 useMains();
