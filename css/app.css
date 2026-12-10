@@ -342,3 +342,15 @@ details.q[open] > summary { background: var(--panel-pink); }
 .avatar .me.act { width: 150%; max-width: none; margin-left: -25%; }
 .slots { flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
 .slots .btn { padding: 6px 10px; font-size: 13px; }
+.mini.dq { cursor: pointer; align-items: center; gap: 8px; }
+.dqi { width: 28px; display: inline-flex; justify-content: center; }
+.iconpick { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.iconpick .ip { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; background: #fff; border: 2px solid #ddd; }
+.iconpick .ip.on { border-color: #d9466f; background: #fde7ee; }
+.pform .txt { box-sizing: border-box; min-width: 0; max-width: 100%; }
+.pform > .txt { width: 100%; }
+.pform .row > select.txt { flex: 1; width: auto; }
+.pform { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.iconpick { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.iconpick .ip { min-width: 0; padding: 0; }
+.iconpick .ip svg { max-width: 80%; height: auto; }

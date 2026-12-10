@@ -346,7 +346,7 @@ function statusScreen(si) {
       const done = St.isDailyDone(questDay(q), q.id), yest = q.night && questDay(q) !== St.today();
       return `<button class="qa ${done ? 'done' : ''}" data-qa="${q.id}">${pix(q.icon, 3)}<span>${q.short}</span>${yest ? '<em>어제</em>' : ''}</button>`;
     }).join('')}</div>
-    <div class="dfoot">일일 퀘스트 ${cnt}/5 · ${cnt >= D.DAILY_GOAL ? '오늘 달성 ✓' : `${D.DAILY_GOAL - cnt}개 더 하면 달성`}</div>
+    <div class="dfoot">일일 퀘스트 ${cnt}/${D.DAILY.length} · ${cnt >= D.DAILY_GOAL ? '오늘 달성 ✓' : `${D.DAILY_GOAL - cnt}개 더 하면 달성`}</div>
   </div></div>`;
 }
 let clockT = null;
@@ -540,6 +540,8 @@ function renderQuests() {
   const yt = St.findEvents(e => e.k === 'yt' && St.monthId(e.day) === mo).length;
   const sv = St.savedInMonth(mo);
   let h = topBar();
+  h += `<div class="h">일일 퀘스트</div><div class="sec"><div class="card">${D.DAILY.map(q => `<div class="mini dq" data-editdaily="${q.id}"><span class="dqi">${pix(q.icon || 'star', 3)}</span><span class="grow">${esc(q.name)}<div class="muted" style="font-size:11px">${(D.STAT_ROOMS.find(r => r.id === q.room) || {}).stat || ''} · ${D.DIFF[q.diff].label} ${D.DIFF[q.diff].xp}XP${q.night ? ' · 자기 전' : ''}</div></span><span class="muted">수정 ›</span></div>`).join('')}
+    <button class="btn line" data-editdaily="" style="margin-top:8px;width:100%">+ 일일 퀘스트 추가</button></div></div>`;
   h += `<div class="h">주간·월간</div><div class="sec">
     <div class="card row"><div class="grow"><b>${pix('broom')} 대청소</b><div class="muted">이번 주 ${cleanDone}/1 · 50XP</div></div>
       <button class="btn ${cleanDone ? 'line' : ''}" data-act="clean">${cleanDone ? '취소' : '했어요'}</button></div>
@@ -588,6 +590,41 @@ function renderQuests() {
   const fame = [...D.MAIN.filter(q => St.mainState(q.id).done).map(q => `${pix('trophy')} ${q.name}`), ...st().oneoffs.filter(o => o.done).map(o => `${pix('star')} ${o.name} <span class="muted">${o.day || ''}</span>`)];
   h += `<div class="h">명예의 전당</div><div class="sec"><div class="card">${fame.length ? fame.map(f => `<div class="mini">${f}</div>`).join('') : '<span class="muted">끝낸 퀘스트가 여기에 모여요</span>'}</div></div>`;
   app.innerHTML = h;
+}
+
+// ---------- 일일 퀘스트 고치기 ----------
+const ICONS = ['moon', 'nophone', 'drop', 'owl', 'spark', 'book', 'run', 'shoe', 'broom', 'video', 'star', 'heart', 'clock', 'coin', 'cal', 'pin'];
+const ACTS = [['', '없음'], ['물', '물 마시기'], ['공부', '책 읽기'], ['노트북', '노트북'], ['달리기', '달리기'], ['경락', '볼 감싸기'], ['잠', '자기']];
+function saveDaily() { st().daily = D.DAILY.map(q => ({ ...q })); St.save(); }
+function openDaily(id) {
+  const q = D.DAILY.find(x => x.id === id) || { id: 'q' + Date.now(), name: '', short: '', icon: 'star', room: 'bed', diff: 'easy', place: 'home', act: '', night: false };
+  let icon = q.icon || 'star';
+  const opt = (list, cur) => list.map(([v, n]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${n}</option>`).join('');
+  const m = modal(`<h2>${id ? '퀘스트 바꾸기' : '새 일일 퀘스트'}</h2><div class="pform">
+    <input class="txt" id="dqName" placeholder="퀘스트 (예: 스트레칭 10분)" value="${esc(q.name)}">
+    <input class="txt" id="dqShort" maxlength="4" placeholder="홈 버튼 이름 (4자까지)" value="${esc(q.short || '')}">
+    <div class="muted" style="font-size:11px">아이콘</div>
+    <div class="iconpick">${ICONS.map(i => `<button class="ip ${i === icon ? 'on' : ''}" data-ip="${i}">${pix(i, 3)}</button>`).join('')}</div>
+    <div class="row"><select class="txt" id="dqRoom">${opt(D.STAT_ROOMS.map(r => [r.id, r.stat]), q.room)}</select><select class="txt" id="dqDiff">${opt(Object.entries(D.DIFF).map(([k, v]) => [k, `${v.label} ${v.xp}XP`]), q.diff)}</select></div>
+    <div class="row"><select class="txt" id="dqPlace">${opt(D.PLACES.map(p => [p.id, p.name]), q.place || 'home')}</select><select class="txt" id="dqAct">${opt(ACTS, q.act || '')}</select></div>
+    <label class="row muted" style="font-size:12px"><input type="checkbox" id="dqNight" ${q.night ? 'checked' : ''}> 자기 전 퀘스트 (오후 3시 전에 누르면 어제 기록)</label>
+    <div class="row"><button class="btn" id="dqSave">저장</button>${id ? '<button class="btn line" id="dqDel">삭제</button>' : ''}</div></div>`);
+  m.addEventListener('click', e => {
+    const ip = e.target.closest('[data-ip]');
+    if (ip) { icon = ip.dataset.ip; m.querySelectorAll('.ip').forEach(b => b.classList.toggle('on', b === ip)); return; }
+    const v = s => m.querySelector(s).value;
+    if (e.target.id === 'dqSave') {
+      const name = v('#dqName').trim(); if (!name) return toast('퀘스트 이름을 적어 주세요');
+      Object.assign(q, { name, short: v('#dqShort').trim() || name.slice(0, 4), icon, room: v('#dqRoom'), diff: v('#dqDiff'), place: v('#dqPlace'), act: v('#dqAct'), night: m.querySelector('#dqNight').checked });
+      if (!D.DAILY.includes(q)) D.DAILY.push(q);
+      saveDaily(); m.remove(); toast('저장했어요'); render();
+    }
+    if (e.target.id === 'dqDel') {
+      if (D.DAILY.length <= D.DAILY_GOAL) return toast(`일일 퀘스트는 ${D.DAILY_GOAL}개 이상 있어야 해요`);
+      if (!confirm(`'${q.name}' 퀘스트를 지울까요? 지난 기록은 남아요`)) return;
+      D.DAILY.splice(D.DAILY.indexOf(q), 1); saveDaily(); m.remove(); render();
+    }
+  });
 }
 
 // ---------- 성장 기록 ----------
@@ -672,9 +709,10 @@ function render() {
 
 // ---------- 동작 ----------
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-pday],[data-pmon],[data-qa],[data-tab],[data-go],[data-room],[data-day],[data-daily],[data-ex],[data-act],[data-chk],[data-cnt],[data-att],[data-step],[data-one],[data-grow],[data-cal],[data-outfit],[data-buy],[data-usepet],[data-delsave],[data-delframe]');
+  const t = e.target.closest('[data-editdaily],[data-pday],[data-pmon],[data-qa],[data-tab],[data-go],[data-room],[data-day],[data-daily],[data-ex],[data-act],[data-chk],[data-cnt],[data-att],[data-step],[data-one],[data-grow],[data-cal],[data-outfit],[data-buy],[data-usepet],[data-delsave],[data-delframe]');
   if (!t) return;
   const d = t.dataset;
+  if (d.editdaily !== undefined) return openDaily(d.editdaily);
   if (d.tab || d.go) { tab = d.tab || d.go; window.scrollTo(0, 0); return render(); }
   if (d.room) { if (roomId !== d.room) { roomId = d.room; room.shower = false; const [x, y] = room.free(114, 210); room.pos = { x, y }; room.place(true); } return render(); }
   if (d.day) { dayView = d.day; return render(); }
@@ -859,6 +897,8 @@ function importBackup(file) {
 
 // 장소 그림 미리 받아 두기 (바뀔 때 빈 화면 안 보이게)
 D.PLACES.forEach(p => [p.img, p.night].filter(Boolean).forEach(u => { new Image().src = u; }));
+// 내가 고친 일일 퀘스트가 있으면 기본 목록 대신 쓴다
+if (st().daily) D.DAILY.splice(0, D.DAILY.length, ...st().daily);
 room.build();
 render();
 checkTimer(); if (st().timer) openTimer();
