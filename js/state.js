@@ -256,7 +256,7 @@ const PTS = { ex: 2, focus: 2, check: 1, attempt: 1, weekly: 2, yt: 2, saving: 2
 export function todayHearts() {
   const t = today(), pts = { bed: 0, work: 0, powder: 0, living: 0 };
   for (const e of S.events) {
-    const d = e.day || dayOfMs(e.at); // 어제 칸에 체크한 건 어제 하트로 if (d !== t || !(e.room in pts)) continue;
+    const d = e.day || dayOfMs(e.at); /* 어제 칸에 체크한 건 어제 하트로 */ if (d !== t || !(e.room in pts)) continue;
     pts[e.room] += e.k === 'daily' ? ({ easy: 1, normal: 2, hard: 3 }[DAILY.find(q => q.id === e.ref)?.diff] || 1) : (PTS[e.k] ?? 1);
   }
   if (S.savings.some(v => v.day === t)) pts.living += 2;
