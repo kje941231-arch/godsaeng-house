@@ -398,3 +398,7 @@ textarea.txt { border: 0; box-shadow: 0 0 0 2px #e3b6c4; padding: 8px; backgroun
 .xtree { cursor: pointer; }
 .xtree.night img { animation: twinkle 1.6s steps(2) infinite; }
 @keyframes twinkle { 0%, 100% { filter: brightness(1) drop-shadow(0 0 3px #ffd86b); } 50% { filter: brightness(1.18) drop-shadow(0 0 6px #ffe9a8); } }
+/* 홈 옷장 버튼(방 오른쪽 위)과 팝업 */
+.droom .rname.rcloset { left: auto; right: 6px; }
+.qcloset { max-height: 56vh; overflow-y: auto; }
+.modal { z-index: 2000; }

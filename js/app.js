@@ -374,7 +374,7 @@ function statusScreen(si) {
         <div class="mini3">${pix('fire')}${si.streak} ${pix('ticket')}${si.tickets} ${pix('coin')}${won(St.coins())}</div>
       </div>
     </div>
-    <div class="droom"><div id="roomSlot"></div><button class="rname" data-placemenu="1">${rr.name} ▾</button>${placeMenu ? `<div class="placemenu">${D.PLACES.map(p => `<button class="${p.id === roomId ? 'on' : ''}" data-goplace="${p.id}">${p.name}</button>`).join('')}</div>` : ''}</div>
+    <div class="droom"><div id="roomSlot"></div><button class="rname" data-placemenu="1">${rr.name} ▾</button><button class="rname rcloset" data-qcloset="1">옷장</button>${placeMenu ? `<div class="placemenu">${D.PLACES.map(p => `<button class="${p.id === roomId ? 'on' : ''}" data-goplace="${p.id}">${p.name}</button>`).join('')}</div>` : ''}</div>
     ${todayPlansLine()}
     <div class="feel">FEELING : ${esc(mood(hearts, si))} ${pix('heart', 2)}</div>
     <div class="dbtns ${dayView === 'yesterday' ? 'yday' : ''}">${D.DAILY.map(q => {
@@ -840,6 +840,20 @@ function growWeight() {
     ${ws.map((w, i) => `<circle cx="${X(i)}" cy="${Y(w.kg)}" r="3.5" fill="#f28fa6"/><text x="${X(i)}" y="${Y(w.kg) - 8}" font-size="10" text-anchor="middle" fill="#3b2d2a">${w.kg}</text>`).join('')}
   </svg>${ws.slice().reverse().map(w => `<div class="mini"><span class="grow">${w.day}</span><b>${w.kg}kg</b></div>`).join('')}</div>`;
 }
+// 홈에서 바로 여는 옷장: 지금 장소에 입을 옷을 고르면 바로 갈아입는다
+function quickCloset() {
+  const sl = outfitSlot(), cur = outfitOf(sl), name = D.OUTFIT_SLOTS.find(x => x[0] === sl)[1];
+  const tiles = list => list.map(o => `<button class="tile ${cur === o.id ? 'on' : ''}" data-qoutfit="${o.id}"><img class="px" src="${o.img}" alt=""><div>${o.name}</div></button>`).join('');
+  const pj = sl === 'night';
+  const list = pj ? [...D.OUTFITS.filter(o => o.pj), ...D.OUTFITS.filter(o => !o.pj)] : [...D.OUTFITS.filter(o => !o.pj), ...D.OUTFITS.filter(o => o.pj)];
+  const m = modal(`<p class="muted">${name}에서 입을 옷</p><div class="grid3 qcloset">${tiles(list)}</div>`);
+  m.querySelector('.winbar span').textContent = '옷장';
+  m.addEventListener('click', e => {
+    const b = e.target.closest('[data-qoutfit]'); if (!b) return;
+    st().outfits = { ...(st().outfits || {}), [sl]: b.dataset.qoutfit }; St.save();
+    m.remove(); render(); setTimeout(() => room.cheer(['어때? 잘 어울려?', '오늘은 이거다!', '변신 완료!', '거울 보고 올게'][Math.floor(Math.random() * 4)]), 80);
+  });
+}
 function growCloset() {
   const sl = closetSlot || outfitSlot(), cur = outfitOf(sl);
   const tiles = list => `<div class="grid3">${list.map(o => `<button class="tile ${cur === o.id ? 'on' : ''}" data-outfit="${o.id}"><img class="px" src="${o.img}" alt=""><div>${o.name}</div></button>`).join('')}</div>`;
@@ -880,7 +894,7 @@ function renderSettings() {
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       매일 밤 10시에 ntfy 앱으로 '오늘 정리할 시간' 알림이 와요. 알림을 누르면 갓생 하우스가 열려요. 안 오면 ntfy 앱에서 구독이 켜져 있는지, 휴대폰 설정에서 ntfy 알림이 허용돼 있는지 확인해 주세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-22 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-23 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------
@@ -892,7 +906,7 @@ function render() {
 
 // ---------- 동작 ----------
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-placemenu],[data-goplace],[data-editrep],[data-rep],[data-editmain],[data-editdaily],[data-pday],[data-pmon],[data-qa],[data-tab],[data-go],[data-room],[data-day],[data-daily],[data-ex],[data-act],[data-chk],[data-cnt],[data-att],[data-step],[data-one],[data-grow],[data-cal],[data-outfit],[data-buy],[data-usepet],[data-delsave],[data-delframe]');
+  const t = e.target.closest('[data-qcloset],[data-placemenu],[data-goplace],[data-editrep],[data-rep],[data-editmain],[data-editdaily],[data-pday],[data-pmon],[data-qa],[data-tab],[data-go],[data-room],[data-day],[data-daily],[data-ex],[data-act],[data-chk],[data-cnt],[data-att],[data-step],[data-one],[data-grow],[data-cal],[data-outfit],[data-buy],[data-usepet],[data-delsave],[data-delframe]');
   if (!t) return;
   const d = t.dataset;
   if (d.placemenu) { placeMenu = !placeMenu; return render(); }
@@ -987,6 +1001,7 @@ document.addEventListener('click', e => {
   }
   if (d.grow) { growTab = d.grow; return render(); }
   if (d.cal) { calMonth = d.cal; return render(); }
+  if (d.qcloset) return quickCloset();
   if (d.cslot) { closetSlot = d.cslot; return render(); }
   if (d.outfit) { const sl = closetSlot || outfitSlot(); st().outfits = { ...(st().outfits || {}), [sl]: d.outfit }; St.save(); toast(`${D.OUTFIT_SLOTS.find(x => x[0] === sl)[1]} 옷을 바꿨어요`); return render(); }
   if (d.usepet) { st().pet = d.usepet; St.save(); return render(); }
