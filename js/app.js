@@ -20,7 +20,7 @@ const outfitOf = slot => (st().outfits || {})[slot] || st().outfit || D.PLACE_OU
 const curOutfit = () => D.OUTFITS.find(o => o.id === outfitOf(outfitSlot())) || D.OUTFITS[0];
 let closetSlot = null;
 const placeImg = p => (p.night && D.isDark(new Date().getHours())) ? p.night : p.img;
-let dayView = 'today';
+let dayView = 'today', placeMenu = false;
 let growTab = 'cal';
 let calMonth = St.today().slice(0, 7);
 
@@ -363,16 +363,14 @@ function statusScreen(si) {
         <div class="mini3">${pix('fire')}${si.streak} ${pix('ticket')}${si.tickets} ${pix('coin')}${won(St.coins())}</div>
       </div>
     </div>
-    <div class="droom"><div id="roomSlot"></div><span class="rname">${rr.name}</span></div>
-    <div class="goplace">${D.PLACES.map(p => `<button class="${p.id === roomId ? 'on' : ''}" data-goplace="${p.id}">${p.id === 'fame' ? pix('trophy', 2) + ' ' : ''}${p.name}</button>`).join('')}</div>
+    <div class="droom"><div id="roomSlot"></div><button class="rname" data-placemenu="1">${rr.name} ▾</button>${placeMenu ? `<div class="placemenu">${D.PLACES.map(p => `<button class="${p.id === roomId ? 'on' : ''}" data-goplace="${p.id}">${p.name}</button>`).join('')}</div>` : ''}</div>
     ${todayPlansLine()}
     <div class="feel">FEELING : ${esc(mood(hearts, si))} ${pix('heart', 2)}</div>
-    <div class="dayseg"><button class="${dayView === 'yesterday' ? '' : 'on'}" data-day="today">오늘</button><button class="${dayView === 'yesterday' ? 'on' : ''}" data-day="yesterday">어제 ${dlabel(St.yesterday())}</button></div>
     <div class="dbtns ${dayView === 'yesterday' ? 'yday' : ''}">${D.DAILY.map(q => {
       const done = St.isDailyDone(questDay(q), q.id);
       return `<button class="qa ${done ? 'done' : ''}" data-qa="${q.id}">${pix(q.icon, 3)}<span>${q.short}</span></button>`;
     }).join('')}</div>
-    <div class="dfoot">일일 퀘스트 ${cnt}/${D.DAILY.length} · ${dayView === 'yesterday' ? '어제 ' : ''}${cnt >= D.DAILY_GOAL ? (dayView === 'yesterday' ? '달성 ✓' : '오늘 달성 ✓') : `${D.DAILY_GOAL - cnt}개 더 하면 달성`}</div>
+    <div class="dfoot">${dayView === 'yesterday' ? `<b>어제(${dlabel(St.yesterday())}) 체크 중</b> ${cnt}/${D.DAILY.length} · <button class="link" data-day="today">오늘로 ›</button>` : `일일 퀘스트 ${cnt}/${D.DAILY.length} · ${cnt >= D.DAILY_GOAL ? '오늘 달성 ✓' : `${D.DAILY_GOAL - cnt}개 더 하면 달성`} · <button class="link" data-day="yesterday">어제 ›</button>`}</div>
   </div></div>`;
 }
 let clockT = null;
@@ -831,7 +829,7 @@ function renderSettings() {
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       매일 밤 10시에 ntfy 앱으로 '오늘 정리할 시간' 알림이 와요. 알림을 누르면 갓생 하우스가 열려요. 안 오면 ntfy 앱에서 구독이 켜져 있는지, 휴대폰 설정에서 ntfy 알림이 허용돼 있는지 확인해 주세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-11 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-12 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------
@@ -843,10 +841,11 @@ function render() {
 
 // ---------- 동작 ----------
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-goplace],[data-editrep],[data-rep],[data-editmain],[data-editdaily],[data-pday],[data-pmon],[data-qa],[data-tab],[data-go],[data-room],[data-day],[data-daily],[data-ex],[data-act],[data-chk],[data-cnt],[data-att],[data-step],[data-one],[data-grow],[data-cal],[data-outfit],[data-buy],[data-usepet],[data-delsave],[data-delframe]');
+  const t = e.target.closest('[data-placemenu],[data-goplace],[data-editrep],[data-rep],[data-editmain],[data-editdaily],[data-pday],[data-pmon],[data-qa],[data-tab],[data-go],[data-room],[data-day],[data-daily],[data-ex],[data-act],[data-chk],[data-cnt],[data-att],[data-step],[data-one],[data-grow],[data-cal],[data-outfit],[data-buy],[data-usepet],[data-delsave],[data-delframe]');
   if (!t) return;
   const d = t.dataset;
-  if (d.goplace) { room.force = { id: d.goplace, until: Date.now() + 60 * 60000 }; return render(); }
+  if (d.placemenu) { placeMenu = !placeMenu; return render(); }
+  if (d.goplace) { placeMenu = false; room.force = { id: d.goplace, until: Date.now() + 60 * 60000 }; return render(); }
   if (d.editdaily !== undefined) return openDaily(d.editdaily);
   if (d.editrep !== undefined) return openRep(d.editrep);
   if (d.editmain !== undefined) return openMain(d.editmain);
