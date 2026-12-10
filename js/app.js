@@ -89,6 +89,7 @@ const room = {
     this.avatar = document.createElement('div'); this.avatar.className = 'avatar';
     this.avatar.innerHTML = '<div class="body"><img class="px me" alt=""></div>';
     this.avatar.style.width = pct(D.AV.w * D.AV.scale);
+    this.avatar.addEventListener('click', e => { e.stopPropagation(); this.cheer(talkLine()); });
     this.pet = document.createElement('div'); this.pet.className = 'pet';
     this.pet.addEventListener('click', e => { e.stopPropagation(); const w = St.wordOfDay(D.WORDS); this.say(); toast(`${w[0]} (${w[1]}) · ${w[2]}`); });
     const [x0, y0] = this.free(114, 214); this.pos = { x: x0, y: y0 };
@@ -237,7 +238,8 @@ const room = {
     if (!st().pet) return;
     const right = this.pos.x < 160; this.pet.classList.toggle('flip', !right); const [px, py] = this.free(right ? this.pos.x + 38 : this.pos.x - 38, Math.min(222, this.pos.y + 4));
     Object.assign(this.pet.style, { left: pct(px - 13), bottom: pct(228 - py), zIndex: Math.round(py) + 1 });
-    if (this.bubble) Object.assign(this.bubble.style, { left: pct(px), bottom: pct(228 - py + 22), zIndex: 400 });
+    // 말풍선은 캐릭터 머리 위 (화면 밖으로 안 나가게 가운데 쪽으로)
+    if (this.bubble) Object.assign(this.bubble.style, { left: pct(Math.min(228 * .69, Math.max(228 * .31, this.pos.x))), bottom: pct(228 - this.pos.y + D.AV.h * D.AV.scale - 16), zIndex: 400 });
   },
   // 지금 방에 보이는 가구의 바닥 자리
   blocks() {
@@ -658,6 +660,46 @@ function openDaily(id) {
   });
 }
 
+// ---------- 캐릭터 한마디: 누를 때마다 지금 상황에 맞는 말 중 하나 ----------
+let lastLine = '';
+function talkLine() {
+  const h = new Date().getHours(), t = St.today(), tm = St.addDays(t, 1);
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const L = [];
+  // 시간
+  if (h >= 5 && h < 10) L.push('좋은 아침! 물 한 잔 먼저', '오늘도 한 칸씩 가 보자');
+  else if (h >= 11 && h < 14) L.push('점심 뭐 먹지…', '밥 먹고 조금만 쉬자');
+  else if (h >= 14 && h < 18) L.push('오후엔 졸려…', '집중 25분만 해 볼까?');
+  else if (h >= 18 && h < 22) L.push('오늘 하루 어땠어?', '저녁엔 산책 어때?');
+  else L.push('슬슬 잘 시간이야', '릴스 말고 자자!', '12시 전에 눕기!');
+  // 오늘 퀘스트
+  const cnt = D.DAILY.filter(q => St.isDailyDone(t, q.id)).length, left = D.DAILY.filter(q => !St.isDailyDone(t, q.id));
+  if (cnt === 0) L.push('첫 퀘스트 하나만 해 볼까?');
+  else if (cnt >= D.DAILY_GOAL) L.push('오늘 할 거 다 했다!', '오늘 진짜 갓생이다');
+  else L.push(`${D.DAILY_GOAL - cnt}개만 더 하면 달성!`);
+  if (left.length) L.push(`${pick(left).name} 아직이야~`);
+  // 약속
+  const pt = St.plansOn(t), pm = St.plansOn(tm);
+  if (pt.length) L.push(`오늘 ${pt[0].title}${pt[0].time ? ` ${pt[0].time}` : ''} 있지!`);
+  if (pm.length) L.push(`내일 ${pm[0].title} 잊지 마`);
+  // 목표 마감
+  const nd = St.nearestDue();
+  if (nd) { const n = St.dayDiff(t, nd.due); if (n >= 0 && n <= 30) L.push(`${nd.step.name}까지 D-${n}`); }
+  // 연속 기록
+  const si = St.streakInfo(); if (si.streak >= 2) L.push(`${si.streak}일 연속 중!`);
+  // 장소
+  L.push(...({ home: ['집이 최고야', '방 정리 좀 할까'], cafe: ['커피 한 잔 하면서 공부!', '여기 케이크 맛있겠다'], city: ['구경하기 좋은 날', '오늘 뭐 살 거 없나?'], park: ['공기 좋다~', '한 바퀴만 더 걷자'], fame: ['언젠가 여기 꽉 채울 거야', '다음 트로피는 뭐가 될까'] }[roomId] || []));
+  // 계절·옷
+  if (D.season() === 'winter') L.push('손 시려… 따뜻하게 입자');
+  L.push(`오늘 ${curOutfit().name} 어때?`);
+  // 오늘의 일본어
+  const w = St.wordOfDay(D.WORDS); L.push(`오늘의 단어: ${w[0]} (${w[1]}) ${w[2]}`);
+  // 열 번 중 여섯 번은 뜬금없는 말
+  if (Math.random() < 0.6) { const sp = D.SILLY.filter(x => x !== lastLine); return (lastLine = pick(sp)); }
+  const pool = L.filter(x => x !== lastLine);
+  return (lastLine = pick(pool.length ? pool : L));
+}
+
 // ---------- 명예의 전당 ----------
 function fameItems() {
   const done = id => St.mainState(id).done, si = St.streakInfo(), best = si.best || 0;
@@ -829,7 +871,7 @@ function renderSettings() {
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       매일 밤 10시에 ntfy 앱으로 '오늘 정리할 시간' 알림이 와요. 알림을 누르면 갓생 하우스가 열려요. 안 오면 ntfy 앱에서 구독이 켜져 있는지, 휴대폰 설정에서 ntfy 알림이 허용돼 있는지 확인해 주세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-15 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-17 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------

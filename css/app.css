@@ -390,3 +390,7 @@ textarea.txt { border: 0; box-shadow: 0 0 0 2px #e3b6c4; padding: 8px; backgroun
 .dfoot b { color: #b3305a; font-weight: normal; }
 .dfoot b { font: inherit; }
 .room .fi { width: 6.2%; }
+/* 캐릭터 한마디: 누를 수 있게, 긴 말은 두 줄로 */
+.avatar { cursor: pointer; }
+.bubble { white-space: normal; width: max-content; max-width: 62%; text-align: center; line-height: 1.4; padding: 2px 7px; word-break: keep-all; }
+.room .bubble { transform: translateX(-50%); }
