@@ -509,17 +509,18 @@ function focusCard() {
     <div class="row" style="margin-top:8px">${btn}<button class="btn line" data-act="focusNext">다른 거</button></div>
   </div></div>`;
 }
-// ---------- 다가오는 일: 목표 단계 마감 + 일정, 날짜 가까운 순 ----------
+// ---------- 다가오는 일: 내가 할 일(단발 퀘스트·목표 단계)의 마감, 날짜 가까운 순 ----------
 function upcomingCard() {
   const t = St.today(), list = [];
   for (const q of D.MAIN) {
     if (St.mainState(q.id).done) continue;
     for (const s of q.steps) { const ss = St.stepState(q.id, s.id); if (!ss.done && ss.due) list.push({ day: ss.due, name: s.name, sub: q.name, go: 'quests' }); }
   }
-  for (const p of st().plans || []) { const end = p.end || p.day; if (end >= t && St.dayDiff(t, p.day) <= 30) list.push({ day: p.day < t ? t : p.day, name: p.title || p.name || '일정', sub: '일정', go: 'plan' }); }
+  for (const o of st().oneoffs || []) if (!o.done && o.due) list.push({ day: o.due, name: o.name, sub: '단발 퀘스트', go: 'quests', near: true });
   const by = (a, b) => a.day.localeCompare(b.day); list.sort(by);
-  // 일정은 2주 안의 4개까지, 목표 마감은 가장 가까운 2개는 꼭 보이게
-  const top = [...list.filter(x => x.go === 'plan' && St.dayDiff(t, x.day) <= 14).slice(0, 4), ...list.filter(x => x.go === 'quests').slice(0, 2)].sort(by);
+  // 단발 퀘스트 마감은 4개까지, 목표 단계 마감은 남은 자리(최소 2개)
+  const ones = list.filter(x => x.near).slice(0, 4);
+  const top = [...ones, ...list.filter(x => !x.near).slice(0, Math.max(2, 5 - ones.length))].sort(by);
   if (!top.length) return '';
   const row = it => { const n = St.dayDiff(t, it.day); const cls = n < 0 ? 'over' : n <= 7 ? 'soon' : n <= 30 ? 'mid' : '';
     return `<button class="uprow" data-go="${it.go}"><b class="dd ${cls}">${dday(n)}</b><span class="grow"><span class="upname">${esc(it.name)}</span><small>${esc(it.sub)} · ${it.day.slice(5).replace('-', '/')}</small></span></button>`; };
@@ -649,10 +650,14 @@ function renderQuests() {
     <div class="row" style="margin-top:8px"><input class="txt" id="kg" inputmode="decimal" placeholder="${isThu ? '오늘 몸무게(kg)' : '목요일에 기록해요'}"><button class="btn" data-act="kg" ${loggedToday ? 'disabled' : ''}>${loggedToday ? '기록함' : '기록'}</button></div></div></div>`;
 
   h += `<div class="h">단발 퀘스트</div><div class="sec"><div class="card">`;
-  for (const o of st().oneoffs.filter(o => !o.done)) h += `<div class="check" data-one="${o.id}"><div class="box"></div><div class="grow"><div class="name">${esc(o.name)}</div><div class="meta">${roomName(o.room)} · 50XP</div></div></div>`;
-  h += `<div class="row" style="margin-top:8px"><input class="txt" id="oneName" placeholder="새 단발 퀘스트"><select id="oneRoom" class="txt" style="width:auto">${D.STAT_ROOMS.map(r => `<option value="${r.id}">${r.name}</option>`).join('')}</select><button class="btn" data-act="addOne">추가</button></div></div></div>`;
+  const tt = St.today();
+  for (const o of st().oneoffs.filter(o => !o.done).sort((a, b) => (a.due || '9').localeCompare(b.due || '9'))) {
+    const due = o.due ? ` · <b class="${St.dayDiff(tt, o.due) <= 7 ? 'hot' : ''}">${dday(St.dayDiff(tt, o.due))}</b> ${o.due.slice(5).replace('-', '/')}` : '';
+    h += `<div class="onerow"><div class="check grow" data-one="${o.id}"><div class="box"></div><div class="grow"><div class="name">${esc(o.name)}</div><div class="meta">${roomName(o.room)} · 50XP${due}</div></div></div><label class="btn line movebtn">${o.due ? '날짜' : '날짜 +'}<input type="date" data-onedue="${o.id}" value="${o.due || ''}"></label><button class="muted" data-delone="${o.id}" aria-label="지우기">✕</button></div>`;
+  }
+  h += `<input class="txt" id="oneName" placeholder="새 단발 퀘스트" style="margin-top:8px"><div class="row" style="margin-top:6px"><select id="oneRoom" class="txt" style="width:auto">${D.STAT_ROOMS.map(r => `<option value="${r.id}">${r.name}</option>`).join('')}</select><input class="txt" id="oneDue" type="date" aria-label="마감 날짜" style="width:auto;flex:1;min-width:0"><button class="btn" data-act="addOne">추가</button></div></div></div>`;
 
-  const fame = [...D.MAIN.filter(q => St.mainState(q.id).done).map(q => `${pix('trophy')} ${q.name}`), ...st().oneoffs.filter(o => o.done).map(o => `${pix('star')} ${o.name} <span class="muted">${o.day || ''}</span>`)];
+  const fame = [...D.MAIN.filter(q => St.mainState(q.id).done).map(q => `${pix('trophy')} ${q.name}`), ...st().oneoffs.filter(o => o.done).map(o => `${pix('star')} ${esc(o.name)} <span class="muted">${o.day || ''}</span><span class="grow"></span><button class="btn line movebtn" data-undoone="${o.id}">되돌리기</button>`)];
   h += `<div class="h">명예의 전당</div><div class="sec"><div class="card">${fame.length ? fame.map(f => `<div class="mini">${f}</div>`).join('') : '<span class="muted">끝낸 퀘스트가 여기에 모여요</span>'}</div></div>`;
   app.innerHTML = h;
 }
@@ -918,7 +923,7 @@ function renderSettings() {
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       매일 밤 10시에 ntfy 앱으로 '오늘 정리할 시간' 알림이 와요. 알림을 누르면 갓생 하우스가 열려요. 안 오면 ntfy 앱에서 구독이 켜져 있는지, 휴대폰 설정에서 ntfy 알림이 허용돼 있는지 확인해 주세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-35 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-36 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------
@@ -930,7 +935,7 @@ function render() {
 
 // ---------- 동작 ----------
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-qcloset],[data-placemenu],[data-goplace],[data-editrep],[data-rep],[data-editmain],[data-editdaily],[data-pday],[data-pmon],[data-qa],[data-tab],[data-go],[data-room],[data-day],[data-daily],[data-ex],[data-act],[data-chk],[data-cnt],[data-att],[data-step],[data-one],[data-grow],[data-cal],[data-outfit],[data-buy],[data-usepet],[data-delsave],[data-delframe]');
+  const t = e.target.closest('[data-qcloset],[data-placemenu],[data-goplace],[data-editrep],[data-rep],[data-editmain],[data-editdaily],[data-pday],[data-pmon],[data-qa],[data-tab],[data-go],[data-room],[data-day],[data-daily],[data-ex],[data-act],[data-chk],[data-cnt],[data-att],[data-step],[data-one],[data-undoone],[data-delone],[data-grow],[data-cal],[data-outfit],[data-buy],[data-usepet],[data-delsave],[data-delframe]');
   if (!t) return;
   const d = t.dataset;
   if (d.placemenu) { placeMenu = !placeMenu; return render(); }
@@ -1018,6 +1023,14 @@ document.addEventListener('click', e => {
     }
     keepOpen(qid); St.save(); return render();
   }
+  if (d.undoone) {
+    const o = st().oneoffs.find(x => x.id === d.undoone); if (!o) return;
+    o.done = false; o.day = ''; St.removeEvents(e => e.k === 'oneoff' && e.ref === o.id); St.save(); toast('단발 퀘스트로 되돌렸어요'); return render();
+  }
+  if (d.delone) {
+    const o = st().oneoffs.find(x => x.id === d.delone); if (!o || !confirm(`"${o.name}" 지울까요?`)) return;
+    st().oneoffs = st().oneoffs.filter(x => x !== o); St.save(); return render();
+  }
   if (d.one) {
     const o = st().oneoffs.find(x => x.id === d.one); o.done = true; o.day = St.today();
     St.addEvent({ k: 'oneoff', ref: o.id, day: St.today(), xp: D.ONEOFF_REWARD.xp, coin: D.ONEOFF_REWARD.coin, room: o.room });
@@ -1052,6 +1065,7 @@ function keepOpen(qid) { for (const q of D.MAIN) St.mainState(q.id).open = q.id 
 document.addEventListener('toggle', e => { const q = e.target.closest?.('details[data-q]'); if (q) { St.mainState(q.dataset.q).open = q.open; St.save(); } }, true);
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.dataset.onedue) { const o = st().oneoffs.find(x => x.id === t.dataset.onedue); if (o) { o.due = t.value; St.save(); render(); } }
   if (t.dataset.due) { const [qid, sid] = t.dataset.due.split('|'); St.stepState(qid, sid).due = t.value; St.save(); }
   if (t.id === 'frameIn' && t.files[0]) pixelize(t.files[0]);
   if (t.id === 'importIn' && t.files[0]) importBackup(t.files[0]);
@@ -1088,7 +1102,7 @@ function act(a) {
   }
   if (a === 'addOne') {
     const name = $('#oneName').value.trim(); if (!name) return;
-    st().oneoffs.push({ id: 'o' + Date.now(), name, room: $('#oneRoom').value, done: false }); St.save(); return render();
+    st().oneoffs.push({ id: 'o' + Date.now(), name, room: $('#oneRoom').value, due: $('#oneDue').value || '', done: false }); St.save(); return render();
   }
   if (a === 'petPick') return choosePet(false);
   if (a === 'vibe') { st().settings.vibe = !st().settings.vibe; St.save(); return render(); }

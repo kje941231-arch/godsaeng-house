@@ -412,3 +412,8 @@ textarea.txt { border: 0; box-shadow: 0 0 0 2px #e3b6c4; padding: 8px; backgroun
 .uprow .grow { display: flex; flex-direction: column; min-width: 0; }
 .uprow .upname { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .uprow small { font-size: 11px; color: var(--sub); }
+/* 단발 퀘스트 줄: 체크 + 날짜 + 지우기 */
+.onerow { display: flex; align-items: center; gap: 6px; }
+.onerow .check { min-width: 0; }
+.onerow .meta b.hot { color: var(--pink-d); }
+.mini:has([data-undoone]) { display: flex; align-items: center; gap: 4px; }
