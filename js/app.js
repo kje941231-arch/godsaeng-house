@@ -518,8 +518,8 @@ function upcomingCard() {
   }
   for (const p of st().plans || []) { const end = p.end || p.day; if (end >= t && St.dayDiff(t, p.day) <= 30) list.push({ day: p.day < t ? t : p.day, name: p.title || p.name || '일정', sub: '일정', go: 'plan' }); }
   const by = (a, b) => a.day.localeCompare(b.day); list.sort(by);
-  // 일정은 2주 안의 3개까지, 목표 마감은 가장 가까운 2개는 꼭 보이게
-  const top = [...list.filter(x => x.go === 'plan' && St.dayDiff(t, x.day) <= 14).slice(0, 3), ...list.filter(x => x.go === 'quests').slice(0, 2)].sort(by);
+  // 일정은 2주 안의 4개까지, 목표 마감은 가장 가까운 2개는 꼭 보이게
+  const top = [...list.filter(x => x.go === 'plan' && St.dayDiff(t, x.day) <= 14).slice(0, 4), ...list.filter(x => x.go === 'quests').slice(0, 2)].sort(by);
   if (!top.length) return '';
   const row = it => { const n = St.dayDiff(t, it.day); const cls = n < 0 ? 'over' : n <= 7 ? 'soon' : n <= 30 ? 'mid' : '';
     return `<button class="uprow" data-go="${it.go}"><b class="dd ${cls}">${dday(n)}</b><span class="grow"><span class="upname">${esc(it.name)}</span><small>${esc(it.sub)} · ${it.day.slice(5).replace('-', '/')}</small></span></button>`; };
@@ -918,7 +918,7 @@ function renderSettings() {
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       매일 밤 10시에 ntfy 앱으로 '오늘 정리할 시간' 알림이 와요. 알림을 누르면 갓생 하우스가 열려요. 안 오면 ntfy 앱에서 구독이 켜져 있는지, 휴대폰 설정에서 ntfy 알림이 허용돼 있는지 확인해 주세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-34 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-35 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------
