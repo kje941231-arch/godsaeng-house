@@ -134,7 +134,7 @@ const room = {
     if (xt) {
       const o = document.createElement('div'); o.className = 'obj xtree' + (D.isDark(new Date().getHours()) ? ' night' : '');
       Object.assign(o.style, { left: pct(xt.x - xt.w / 2), bottom: pct(228 - xt.y), width: pct(xt.w), zIndex: xt.y });
-      o.innerHTML = `<img class="px" src="assets/place/트리_${roomId}.png" alt="크리스마스 트리">`;
+      o.innerHTML = `<img class="px" src="assets/place/트리_${roomId}.png?v=3" alt="크리스마스 트리">`;
       o.addEventListener('click', e => { e.stopPropagation(); this.cheer(['메리 크리스마스!', '산타 할아버지 저 착했어요', '선물 하나만 몰래 열어 볼까?', '트리 반짝반짝 예쁘다'][Math.floor(Math.random() * 4)]); });
       el.appendChild(o);
     }
@@ -880,7 +880,7 @@ function renderSettings() {
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       매일 밤 10시에 ntfy 앱으로 '오늘 정리할 시간' 알림이 와요. 알림을 누르면 갓생 하우스가 열려요. 안 오면 ntfy 앱에서 구독이 켜져 있는지, 휴대폰 설정에서 ntfy 알림이 허용돼 있는지 확인해 주세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-21 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-22 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------
