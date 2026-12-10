@@ -30,7 +30,11 @@ function load() {
   try { const raw = localStorage.getItem(KEY); if (raw) return { ...fresh(), ...JSON.parse(raw) }; } catch (e) { /* 손상되면 새로 시작 */ }
   return fresh();
 }
-export function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
+// 저장할 때마다 서버 자동 저장(sync.js)에 알린다
+let saveHook = null;
+export const onSave = fn => { saveHook = fn; };
+export const savedAt = () => +localStorage.getItem(KEY + '-at') || 0;
+export function save() { localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem(KEY + '-at', Date.now()); if (saveHook) saveHook(); }
 export function replaceState(obj) { S = { ...fresh(), ...obj }; save(); }
 
 // ---------- 기록 ----------

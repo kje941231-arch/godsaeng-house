@@ -1,6 +1,7 @@
 // 갓생 하우스 화면
 import * as D from './data.js';
 import * as St from './state.js';
+import { sync, initSync, login, logout } from './sync.js';
 import { pix } from './pix.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -769,8 +770,16 @@ function growWork() {
 }
 
 // ---------- 설정 ----------
+function syncCard() {
+  if (!sync.user) return `<p class="muted" style="margin-top:0;text-align:left">구글 계정으로 로그인하면 체크할 때마다 기록이 서버에 자동 저장돼요. 휴대폰을 바꿔도 같은 계정으로 로그인하면 그대로 돌아와요.</p>
+    <button class="btn" data-act="login">구글로 로그인</button>`;
+  const at = sync.at ? new Date(sync.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '아직 없음';
+  return `<div class="row"><span class="grow" style="text-align:left">${esc(sync.user.email || '')}<div class="muted">마지막 저장 ${at}</div></span><button class="btn line" data-act="logout">로그아웃</button></div>
+    ${sync.err ? `<div class="warnline">${esc(sync.err)}</div>` : ''}`;
+}
 function renderSettings() {
-  app.innerHTML = topBar() + `<div class="h">백업</div><div class="sec"><div class="card">
+  app.innerHTML = topBar() + `<div class="h">서버 자동 저장</div><div class="sec"><div class="card">${syncCard()}</div></div>
+    <div class="h">백업 파일</div><div class="sec"><div class="card">
     <p class="muted" style="margin-top:0;text-align:left">기록은 이 휴대폰에만 저장돼요. <b>백업 보내기</b>를 누르고 구글 드라이브나 카톡 ‘나와의 채팅’을 고르면 안전하게 보관돼요.<br><br><b>새 휴대폰에서는</b> 앱을 설치하고 설정 → <b>불러오기</b>에서 그 백업 파일을 고르면 그대로 돌아와요.</p>
     <div class="muted">마지막 백업: ${st().lastBackup || '아직 없음'}</div>
     <div class="row" style="margin-top:10px"><button class="btn" data-act="export">백업 보내기</button>
@@ -778,7 +787,7 @@ function renderSettings() {
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       매일 밤 10시에 ntfy 앱으로 '오늘 정리할 시간' 알림이 와요. 알림을 누르면 갓생 하우스가 열려요. 안 오면 ntfy 앱에서 구독이 켜져 있는지, 휴대폰 설정에서 ntfy 알림이 허용돼 있는지 확인해 주세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-8 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-9 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------
@@ -950,6 +959,8 @@ function act(a) {
   if (a === 'petPick') return choosePet(false);
   if (a === 'vibe') { st().settings.vibe = !st().settings.vibe; St.save(); return render(); }
   if (a === 'pastePlans') { const t = prompt('받은 일정 글자를 통째로 붙여넣어 주세요'); if (t) importBackup(t.trim()); return; }
+  if (a === 'login') { login().catch(e => toast(e.code === 'auth/popup-closed-by-user' ? '로그인을 취소했어요' : '로그인하지 못했어요')); return; }
+  if (a === 'logout') { if (confirm('로그아웃할까요? 이 휴대폰 기록은 그대로 남아요')) logout().then(() => toast('로그아웃했어요')); return; }
   if (a === 'export') {
     // 휴대폰 공유 창으로 구글 드라이브·카톡 '나와의 채팅'에 바로 보낸다. 안 되면 파일로 저장
     const name = `갓생하우스-백업-${t}.json`, txt = JSON.stringify({ ...st(), lastBackup: t });
@@ -997,6 +1008,7 @@ useMains();
 room.build();
 render();
 checkTimer(); if (st().timer) openTimer();
+initSync(kind => { if (kind === 'loaded') { toast('서버 기록을 불러왔어요'); setTimeout(() => location.reload(), 600); } else if (tab === 'settings') render(); });
 // 저장 공간이 부족해도 크롬이 이 앱 기록을 임의로 지우지 않게 요청
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
