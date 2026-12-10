@@ -635,7 +635,7 @@ function renderQuests() {
 }
 
 // ---------- 일일 퀘스트 고치기 ----------
-const ICONS = ['moon', 'nophone', 'drop', 'owl', 'spark', 'book', 'run', 'shoe', 'broom', 'video', 'star', 'heart', 'clock', 'coin', 'cal', 'pin'];
+const ICONS = ['moon', 'nophone', 'drop', 'pill', 'owl', 'spark', 'book', 'run', 'shoe', 'broom', 'video', 'star', 'heart', 'clock', 'coin', 'cal', 'pin'];
 const ACTS = [['', '없음'], ['물', '물 마시기'], ['공부', '책 읽기'], ['노트북', '노트북'], ['달리기', '달리기'], ['경락', '볼 감싸기'], ['잠', '자기']];
 function saveDaily() { st().daily = D.DAILY.map(q => ({ ...q })); St.save(); }
 function openDaily(id) {
@@ -895,7 +895,7 @@ function renderSettings() {
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       매일 밤 10시에 ntfy 앱으로 '오늘 정리할 시간' 알림이 와요. 알림을 누르면 갓생 하우스가 열려요. 안 오면 ntfy 앱에서 구독이 켜져 있는지, 휴대폰 설정에서 ntfy 알림이 허용돼 있는지 확인해 주세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-26 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-27 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------
@@ -1114,6 +1114,14 @@ function importBackup(file) {
 // 장소 그림 미리 받아 두기 (바뀔 때 빈 화면 안 보이게)
 D.PLACES.forEach(p => [placeImg(p), p.night].filter(Boolean).forEach(u => { new Image().src = u; }));
 // 내가 고친 일일 퀘스트가 있으면 기본 목록 대신 쓴다
+// 12/10: 취침+릴스 X를 하나로 합치고 영양제 추가 (이미 퀘스트를 고친 사람도 한 번만 적용)
+if (st().daily && !st().mig1210) {
+  const d = st().daily.filter(q => q.id !== 'reels');
+  const sl = d.find(q => q.id === 'sleep'); if (sl) Object.assign(sl, { name: '12시 전 폰 끄고 자기', short: '폰 끄고 취침' });
+  if (!d.some(q => q.id === 'vitamin')) d.splice(Math.max(0, d.findIndex(q => q.id === 'water') + 1), 0, { ...D.DAILY.find(q => q.id === 'vitamin') });
+  st().daily = d;
+}
+if (!st().mig1210) { st().mig1210 = true; St.save(); }
 if (st().daily) D.DAILY.splice(0, D.DAILY.length, ...st().daily);
 useMains();
 room.build();

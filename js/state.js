@@ -55,7 +55,7 @@ export function toggleDaily(day, qid) {
   addEvent({ k: 'daily', ref: qid, day, xp: DIFF[q.diff].xp, coin: DIFF[q.diff].coin, room: q.room, pct: 100 / n });
   return true;
 }
-export const dailyCount = day => DAILY.filter(q => isDailyDone(day, q.id)).length;
+export const dailyCount = day => new Set(S.events.filter(e => e.k === 'daily' && e.day === day).map(e => e.ref)).size;
 
 // ---------- 합계 ----------
 export const totalXp = () => S.events.reduce((a, e) => a + (e.xp || 0), 0);

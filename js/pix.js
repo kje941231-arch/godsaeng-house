@@ -25,6 +25,7 @@ const B = {
   close: ['k...k', '.k.k.', '..k..', '.k.k.', 'k...k'],
   sprout0: ['.....', '.g.g.', '..g..', '..g..'],
   owl: ['.k.....k.', 'kvk...kvk', 'kvvkkkvvk', 'kvwwvwwvk', 'kvwkvwkvk', 'kvwwywwvk', 'kvvvovvvk', '.kvvvvvk.', '..kkkkk..'],
+  pill: ['.....kk.', '....kppk', '...kpppk', '..kwkpk.', '.kwwwk..', 'kwwwk...', 'kwwk....', '.kk.....'],
   drop: ['...k...', '..ksk..', '.kssk..', 'kssssk.', 'kswsssk', 'kswsssk', '.kssk.k', '..kkk..'],
   nophone: ['.kkkkk..', '.kwwwkP.', '.kwwwPk.', '.kwwPwk.', '.kwPwwk.', '.kPwwwk.', 'Pkkkkk..'],
   book: ['kkkk.kkkk', 'kppkkkwwk', 'kppkkwwwk', 'kppkkwwwk', 'kppkkwwwk', 'kkkkkkkkk'],

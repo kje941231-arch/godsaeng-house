@@ -19,13 +19,13 @@ export const STAT_ROOMS = ROOMS.filter(r => r.stat);
 
 // 일일 퀘스트 (night: 다음 날 아침 '어제' 칸에 체크하는 밤 퀘스트)
 export const DAILY = [
-  { id: 'sleep', act: '잠', place: 'home', short: '취침', icon: 'moon', name: '12시 전 취침', room: 'bed', diff: 'normal', night: true },
-  { id: 'reels', act: '잠', place: 'home', short: '릴스 X', icon: 'nophone', name: '자기 전 릴스 안 보기', room: 'bed', diff: 'normal', night: true },
+  { id: 'sleep', act: '잠', place: 'home', short: '폰 끄고 취침', icon: 'moon', name: '12시 전 폰 끄고 자기', room: 'bed', diff: 'normal', night: true },
   { id: 'water', act: '물', place: 'home', short: '물 1L', icon: 'drop', name: '물 1L', room: 'bed', diff: 'easy' },
+  { id: 'vitamin', act: '물', place: 'home', short: '영양제', icon: 'pill', name: '영양제 먹기', room: 'bed', diff: 'easy' },
   { id: 'duo', act: '공부', place: 'cafe', short: '듀오', icon: 'owl', name: '듀오링고', room: 'work', diff: 'easy' },
   { id: 'massage', act: '경락', place: 'home', short: '경락', icon: 'spark', name: '얼굴·상체 경락', room: 'powder', diff: 'normal' },
 ];
-export const DAILY_GOAL = 3; // 5개 중 3개 이상이면 달성한 날
+export const DAILY_GOAL = 3; // 3개 이상이면 달성한 날
 
 // 수시 퀘스트: 운동
 export const EXERCISE = [
