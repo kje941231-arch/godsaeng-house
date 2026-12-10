@@ -30,10 +30,13 @@ function toast(msg) {
   const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
   document.body.appendChild(t); setTimeout(() => t.remove(), 2200);
 }
+// 눌러서 고르는 버튼 묶음 (select 대신)
+const chips = (id, label, list, cur) => `<div class="fl">${label}</div><div class="chips" id="${id}">${list.map(([v, n]) => `<button type="button" class="${String(v) === String(cur) ? 'on' : ''}" data-cv="${v}">${n}</button>`).join('')}</div>`;
+const fval = (m, s) => { const el = m.querySelector(s); return el.classList.contains('chips') ? (el.querySelector('.on')?.dataset.cv ?? '') : el.value; };
 function modal(html, onClose) {
   const m = document.createElement('div'); m.className = 'modal';
   m.innerHTML = `<div class="box2"><div class="winbar"><span>알림</span><button data-close aria-label="닫기">${pix('close', 2)}</button></div><div class="winbody">${html}</div></div>`;
-  m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) { m.remove(); onClose && onClose(); } });
+  m.addEventListener('click', e => { const c = e.target.closest('[data-cv]'); if (c) { c.parentNode.querySelectorAll('[data-cv]').forEach(b => b.classList.toggle('on', b === c)); return; } if (e.target === m || e.target.closest('[data-close]')) { m.remove(); onClose && onClose(); } });
   document.body.appendChild(m); return m;
 }
 function floatText(text) {
@@ -611,14 +614,16 @@ function openDaily(id) {
     <input class="txt" id="dqShort" maxlength="4" placeholder="홈 버튼 이름 (4자까지)" value="${esc(q.short || '')}">
     <div class="muted" style="font-size:11px">아이콘</div>
     <div class="iconpick">${ICONS.map(i => `<button class="ip ${i === icon ? 'on' : ''}" data-ip="${i}">${pix(i, 3)}</button>`).join('')}</div>
-    <div class="row"><select class="txt" id="dqRoom">${opt(D.STAT_ROOMS.map(r => [r.id, r.stat]), q.room)}</select><select class="txt" id="dqDiff">${opt(Object.entries(D.DIFF).map(([k, v]) => [k, `${v.label} ${v.xp}XP`]), q.diff)}</select></div>
-    <div class="row"><select class="txt" id="dqPlace">${opt(D.PLACES.map(p => [p.id, p.name]), q.place || 'home')}</select><select class="txt" id="dqAct">${opt(ACTS, q.act || '')}</select></div>
+    ${chips('dqRoom', '능력치', D.STAT_ROOMS.map(r => [r.id, r.stat]), q.room)}
+    ${chips('dqDiff', '난이도', Object.entries(D.DIFF).map(([k, v]) => [k, `${v.label} ${v.xp}XP`]), q.diff)}
+    ${chips('dqPlace', '누르면 가는 곳', D.PLACES.map(p => [p.id, p.name]), q.place || 'home')}
+    ${chips('dqAct', '하는 행동', ACTS, q.act || '')}
     <label class="row muted" style="font-size:12px"><input type="checkbox" id="dqNight" ${q.night ? 'checked' : ''}> 자기 전 퀘스트 (오후 3시 전에 누르면 어제 기록)</label>
     <div class="row"><button class="btn" id="dqSave">저장</button>${id ? '<button class="btn line" id="dqDel">삭제</button>' : ''}</div></div>`);
   m.addEventListener('click', e => {
     const ip = e.target.closest('[data-ip]');
     if (ip) { icon = ip.dataset.ip; m.querySelectorAll('.ip').forEach(b => b.classList.toggle('on', b === ip)); return; }
-    const v = s => m.querySelector(s).value;
+    const v = s => fval(m, s);
     if (e.target.id === 'dqSave') {
       const name = v('#dqName').trim(); if (!name) return toast('퀘스트 이름을 적어 주세요');
       Object.assign(q, { name, short: v('#dqShort').trim() || name.slice(0, 4), icon, room: v('#dqRoom'), diff: v('#dqDiff'), place: v('#dqPlace'), act: v('#dqAct'), night: m.querySelector('#dqNight').checked });
@@ -643,15 +648,17 @@ function openRep(id) {
   const opt = (list, cur) => list.map(([v, n]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${n}</option>`).join('');
   const m = modal(`<h2>${id ? '퀘스트 바꾸기' : '새 주간·월간 퀘스트'}</h2><div class="pform">
     <input class="txt" id="rpName" placeholder="퀘스트 (예: 블로그 글 쓰기)" value="${esc(r.name)}">
-    <div class="row"><select class="txt" id="rpPer">${opt([['week', '매주'], ['month', '매달']], r.per)}</select><input class="txt" id="rpN" type="number" min="1" max="31" inputmode="numeric" value="${r.target}" style="width:30%"><span class="muted">번</span></div>
+    ${chips('rpPer', '반복', [['week', '매주'], ['month', '매달']], r.per)}
+    <div class="row" style="align-items:center"><span class="fl" style="margin:0">목표</span><input class="txt" id="rpN" type="number" min="1" max="31" inputmode="numeric" value="${r.target}" style="width:80px"><span class="muted">번</span></div>
     <div class="muted" style="font-size:11px">아이콘</div>
     <div class="iconpick">${ICONS.map(i => `<button class="ip ${i === icon ? 'on' : ''}" data-ip="${i}">${pix(i, 3)}</button>`).join('')}</div>
-    <div class="row"><select class="txt" id="rpRoom">${opt(D.STAT_ROOMS.map(x => [x.id, x.stat]), r.room)}</select><select class="txt" id="rpXp">${opt(REP_XP, r.xp)}</select></div>
+    ${chips('rpRoom', '능력치', D.STAT_ROOMS.map(x => [x.id, x.stat]), r.room)}
+    ${chips('rpXp', '한 번에 받는 XP', REP_XP, r.xp)}
     <div class="row"><button class="btn" id="rpSave">저장</button>${id ? '<button class="btn line" id="rpDel">삭제</button>' : ''}</div></div>`);
   m.addEventListener('click', e => {
     const ip = e.target.closest('[data-ip]');
     if (ip) { icon = ip.dataset.ip; m.querySelectorAll('.ip').forEach(b => b.classList.toggle('on', b === ip)); return; }
-    const v = s => m.querySelector(s).value;
+    const v = s => fval(m, s);
     if (e.target.id === 'rpSave') {
       const name = v('#rpName').trim(); if (!name) return toast('퀘스트 이름을 적어 주세요');
       Object.assign(r, { name, per: v('#rpPer'), target: Math.max(1, parseInt(v('#rpN')) || 1), room: v('#rpRoom'), xp: +v('#rpXp'), icon });
@@ -674,12 +681,13 @@ function openMain(id) {
   const lines = q.steps.filter(s => !s.final).map(s => s.name + (s.checks && s.checks.length ? ': ' + s.checks.join(', ') : '')).join('\n');
   const m = modal(`<h2>${id ? '메인 퀘스트 바꾸기' : '새 메인 퀘스트'}</h2><div class="pform">
     <input class="txt" id="mqName" placeholder="목표 (예: 운전면허)" value="${esc(q.name)}">
-    <div class="row"><select class="txt" id="mqRoom">${D.STAT_ROOMS.map(x => `<option value="${x.id}" ${x.id === q.room ? 'selected' : ''}>${x.stat}</option>`).join('')}</select><input class="txt" id="mqGoal" placeholder="언제까지 (예: 6월 말)" value="${esc(q.goal)}"></div>
+    ${chips('mqRoom', '능력치', D.STAT_ROOMS.map(x => [x.id, x.stat]), q.room)}
+    <input class="txt" id="mqGoal" placeholder="언제까지 (예: 6월 말)" value="${esc(q.goal)}">
     <div class="muted" style="font-size:11px;text-align:left">단계를 한 줄에 하나씩 적어요. 단계 뒤에 ':'를 붙이고 할 일을 쉼표로 나누면 체크리스트가 돼요. 마지막 '달성' 단계는 자동으로 붙어요.</div>
     <textarea class="txt" id="mqSteps" rows="5" placeholder="필기시험: 문제집 사기, 모의고사 3번&#10;기능시험&#10;도로주행">${esc(lines)}</textarea>
     <div class="row"><button class="btn" id="mqSave">저장</button>${id ? '<button class="btn line" id="mqDel">삭제</button>' : ''}</div></div>`);
   m.addEventListener('click', e => {
-    const v = s => m.querySelector(s).value;
+    const v = s => fval(m, s);
     if (e.target.id === 'mqSave') {
       const name = v('#mqName').trim(); if (!name) return toast('목표 이름을 적어 주세요');
       const rows = v('#mqSteps').split('\n').map(x => x.trim()).filter(Boolean);
@@ -773,7 +781,7 @@ function renderSettings() {
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       앱이 직접 알림을 보내지 않아요. 갤럭시 <b>설정 → 모드 및 루틴 → 루틴</b>에서 '밤 11시'가 되면 '앱 열기 → 갓생 하우스'를 실행하도록 만들거나, 시계 앱 알람 이름을 '갓생 하우스 체크'로 맞춰 두세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-2 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-3 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------
