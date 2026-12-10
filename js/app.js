@@ -626,7 +626,7 @@ function renderQuests() {
   for (const q of D.MAIN) {
     const ms = St.mainState(q.id);
     const doneSteps = q.steps.filter(s => St.stepState(q.id, s.id).done).length;
-    h += `<details class="q" ${ms.open ? 'open' : ''} data-q="${q.id}"><summary><span class="grow">${ms.done ? pix('trophy') + ' ' : ''}${esc(q.name)} <span class="muted">· ${roomName(q.room)} · ${q.goal}</span></span><span class="pill">${doneSteps}/${q.steps.length}</span></summary>`;
+    h += `<details class="q" ${ms.open ? 'open' : ''} data-q="${q.id}"><summary><span class="grow">${ms.done ? pix('trophy') + ' ' : ''}${esc(q.name)} <span class="muted">· ${roomName(q.room)} · ${esc(ms.goal || q.goal)}</span></span><span class="pill">${doneSteps}/${q.steps.length}</span></summary>`;
     for (const s of q.steps) {
       const ss = St.stepState(q.id, s.id), open = St.stepUnlocked(q, s);
       const sn = ss.due ? St.dayDiff(St.today(), ss.due) : 0;
@@ -643,7 +643,7 @@ function renderQuests() {
       if (open) h += `<div style="margin-top:6px"><button class="btn ${ss.done ? 'line' : 'soft'}" data-step="${q.id}|${s.id}">${ss.done ? '완료 취소' : s.final ? `${q.name} 달성! (+500XP)` : '단계 완료 (+200XP)'}</button></div>`;
       h += `</div>`;
     }
-    if (q.custom) h += `<div style="margin-top:6px"><button class="btn line" data-editmain="${q.id}">이 퀘스트 수정</button></div>`;
+    h += `<div style="margin-top:6px">${q.custom ? `<button class="btn line" data-editmain="${q.id}">이 퀘스트 수정</button>` : `<button class="btn line" data-act="goalEdit" data-qid="${q.id}">언제까지 바꾸기</button>`}</div>`;
     h += `</details>`;
   }
   h += `<button class="btn line" data-editmain="" style="width:100%;margin-top:8px">+ 메인 퀘스트 추가</button>`;
@@ -930,7 +930,7 @@ function renderSettings() {
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       매일 밤 10시에 ntfy 앱으로 '오늘 정리할 시간' 알림이 와요. 알림을 누르면 갓생 하우스가 열려요. 안 오면 ntfy 앱에서 구독이 켜져 있는지, 휴대폰 설정에서 ntfy 알림이 허용돼 있는지 확인해 주세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-38 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-39 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------
@@ -1066,6 +1066,11 @@ document.addEventListener('click', e => {
   }
   if (d.delsave) { const s = st().savings.splice(Number(d.delsave), 1)[0]; St.syncSavingReward(St.monthId(s.day)); St.save(); return render(); }
   if (d.delframe) { st().frames.splice(Number(d.delframe), 1); St.save(); return render(); }
+  if (d.act === 'goalEdit') {
+    const q = D.MAIN.find(x => x.id === d.qid); if (!q) return;
+    const ms = St.mainState(q.id), v = prompt(`${q.name} 언제까지? (예: 6월 말)`, ms.goal || q.goal);
+    if (v === null) return; ms.goal = v.trim(); keepOpen(q.id); St.save(); return render();
+  }
   if (d.act) return act(d.act);
 });
 function keepOpen(qid) { for (const q of D.MAIN) St.mainState(q.id).open = q.id === qid; }
