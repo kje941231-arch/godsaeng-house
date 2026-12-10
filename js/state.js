@@ -80,12 +80,12 @@ export const roomProgress = room => (roomPct(room) % 2000) / 2000;
 // 시작일부터 하루씩 걸어가며 계산한다. 어제와 오늘은 아직 체크할 수 있어서 끊지 않는다.
 export function streakInfo() {
   const t = today(), y = yesterday();
-  let streak = 0, held = 0, earnedTotal = 0;
+  let streak = 0, held = 0, earnedTotal = 0, best = 0;
   const rest = new Set(S.restDays);
   for (let d = S.start; d <= t; d = addDays(d, 1)) {
     const ok = dailyCount(d) >= DAILY_GOAL;
     if (ok) {
-      streak++;
+      streak++; best = Math.max(best, streak);
       if (streak % 7 === 0) { earnedTotal++; held = Math.min(3, held + 1); }
     } else if (rest.has(d)) {
       held = Math.max(0, held - 1);
@@ -94,7 +94,7 @@ export function streakInfo() {
     }
   }
   const yMissed = y >= S.start && dailyCount(y) < DAILY_GOAL && !rest.has(y);
-  return { streak, tickets: held, canRestYesterday: yMissed && held > 0 && streak > 0 };
+  return { streak, best, tickets: held, canRestYesterday: yMissed && held > 0 && streak > 0 };
 }
 export function useRestTicket() {
   const y = yesterday();

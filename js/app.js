@@ -113,6 +113,7 @@ const room = {
     const r = place();
     const el = this.el; el.innerHTML = '';
     el.insertAdjacentHTML('beforeend', `<img class="bg" src="${placeImg(r)}" alt="${r.name}">`);
+    if (roomId === 'fame') this.drawFame();
     // 가구
     for (const f of D.FURNITURE[roomId] || []) {
       if (D.SHOP_FURN_IDS.has(f.id) && !St.owns(f.id)) continue;
@@ -179,6 +180,28 @@ const room = {
       const t = document.createElement('div'); t.className = 'trophy';
       t.textContent = { badge: '🪪', cert: '📜', camera: '📷', key: '🔑', shoes: '👟' }[tr];
       Object.assign(t.style, { left: pct(s[1]), top: pct(s[2]), zIndex: 3 }); el.appendChild(t);
+    }
+  },
+  // 명예의 전당: 선반 12칸에 업적, 코르크보드에 최근 작업 3장, 화분에 저축 나무
+  drawFame() {
+    const items = fameItems(), el = this.el;
+    items.forEach((it, i) => {
+      const o = document.createElement('div'); o.className = 'fi' + (it.on ? '' : ' lock');
+      Object.assign(o.style, { left: D.FAME_COLS[i % 4] + '%', top: D.FAME_ROWS[Math.floor(i / 4)] + '%' });
+      o.innerHTML = `<img src="assets/fame/${it.img}.png" alt="">${it.on && it.n > 1 ? `<b>×${it.n}</b>` : ''}`;
+      o.addEventListener('click', e => { e.stopPropagation(); toast(it.on ? it.name : `${it.name} · ${it.how}`); });
+      el.appendChild(o);
+    });
+    [[4.4, 21.4, 10, 7.6], [3.4, 32.4, 5.6, 6.8], [10.3, 32.4, 5.6, 6.8]].forEach(([l, t, w, h], i) => {
+      const f = st().frames[st().frames.length - 1 - i]; if (!f) return;
+      el.insertAdjacentHTML('beforeend', `<img class="ff" src="${f}" alt="" style="left:${l}%;top:${t}%;width:${w}%;height:${h}%">`);
+    });
+    const saved = St.savedTotal();
+    if (saved > 0) {
+      const o = document.createElement('div'); o.className = 'fplant';
+      o.innerHTML = `<img src="assets/fame/${St.treeStage() >= 1 ? 'tree' : 'sprout'}.png" alt="">`;
+      o.addEventListener('click', e => { e.stopPropagation(); toast(`저축 나무 · 누적 ${won(saved)}원`); });
+      el.appendChild(o);
     }
   },
   // 행동 장면: 버튼을 누르면 잠깐 그 행동을 한다 (집중 타이머 중엔 계속 노트북)
@@ -341,6 +364,7 @@ function statusScreen(si) {
       </div>
     </div>
     <div class="droom"><div id="roomSlot"></div><span class="rname">${rr.name}</span></div>
+    <div class="goplace">${D.PLACES.map(p => `<button class="${p.id === roomId ? 'on' : ''}" data-goplace="${p.id}">${p.id === 'fame' ? pix('trophy', 2) + ' ' : ''}${p.name}</button>`).join('')}</div>
     ${todayPlansLine()}
     <div class="feel">FEELING : ${esc(mood(hearts, si))} ${pix('heart', 2)}</div>
     <div class="dayseg"><button class="${dayView === 'yesterday' ? '' : 'on'}" data-day="today">오늘</button><button class="${dayView === 'yesterday' ? 'on' : ''}" data-day="yesterday">어제 ${dlabel(St.yesterday())}</button></div>
@@ -636,6 +660,28 @@ function openDaily(id) {
   });
 }
 
+// ---------- 명예의 전당 ----------
+function fameItems() {
+  const done = id => St.mainState(id).done, si = St.streakInfo(), best = si.best || 0;
+  const mainsDone = D.MAIN.filter(q => St.mainState(q.id).done).length;
+  const custom = D.MAIN.filter(q => q.custom);
+  const ones = st().oneoffs.filter(o => o.done).length;
+  const cm = i => custom[i] ? { img: 'trophy', name: `${custom[i].name} 달성`, how: '메인 퀘스트를 끝내면 생겨요', on: done(custom[i].id) } : { img: 'trophy', name: '새 메인 퀘스트', how: '메인 퀘스트를 만들고 끝내면 생겨요', on: false };
+  return [
+    { img: 'trophy', name: `메인 퀘스트 ${mainsDone}개 달성`, how: '메인 퀘스트를 하나 끝내면 생겨요', on: mainsDone > 0, n: mainsDone },
+    { img: 'badge', name: '이직 성공', how: '이직 퀘스트를 끝내면 생겨요', on: done('job') },
+    { img: 'key', name: '새 집 열쇠', how: '이사 퀘스트를 끝내면 생겨요', on: done('move') },
+    { img: 'cert', name: 'JLPT 합격증', how: 'JLPT 퀘스트를 끝내면 생겨요', on: done('jlpt') },
+    { img: 'shoes', name: '52kg 달성', how: '몸무게 52kg을 기록하면 생겨요', on: st().weights.some(w => w.kg <= 52) },
+    { img: 'camera', name: '첫 유튜브 업로드', how: '유튜브 영상을 올리면 생겨요', on: St.findEvents(e => e.k === 'yt').length > 0 },
+    { img: 'bronze', name: '7일 연속 달성', how: `일일 퀘스트 7일 연속 (최고 ${best}일)`, on: best >= 7 },
+    { img: 'silver', name: '30일 연속 달성', how: `일일 퀘스트 30일 연속 (최고 ${best}일)`, on: best >= 30 },
+    { img: 'gold', name: '100일 연속 달성', how: `일일 퀘스트 100일 연속 (최고 ${best}일)`, on: best >= 100 },
+    { img: 'star', name: `단발 퀘스트 ${ones}개 달성`, how: '단발 퀘스트를 하나 끝내면 생겨요', on: ones > 0, n: ones },
+    cm(0), cm(1),
+  ];
+}
+
 // ---------- 주간·월간 퀘스트 ----------
 const repIn = (r, day) => r.per === 'week' ? St.weekId(day) === St.weekId(St.today()) : St.monthId(day) === St.monthId(St.today());
 const REP_XP = [[20, '쉬움 20XP'], [40, '보통 40XP'], [60, '어려움 60XP']];
@@ -785,7 +831,7 @@ function renderSettings() {
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       매일 밤 10시에 ntfy 앱으로 '오늘 정리할 시간' 알림이 와요. 알림을 누르면 갓생 하우스가 열려요. 안 오면 ntfy 앱에서 구독이 켜져 있는지, 휴대폰 설정에서 ntfy 알림이 허용돼 있는지 확인해 주세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-10 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-11 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------
@@ -797,9 +843,10 @@ function render() {
 
 // ---------- 동작 ----------
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-editrep],[data-rep],[data-editmain],[data-editdaily],[data-pday],[data-pmon],[data-qa],[data-tab],[data-go],[data-room],[data-day],[data-daily],[data-ex],[data-act],[data-chk],[data-cnt],[data-att],[data-step],[data-one],[data-grow],[data-cal],[data-outfit],[data-buy],[data-usepet],[data-delsave],[data-delframe]');
+  const t = e.target.closest('[data-goplace],[data-editrep],[data-rep],[data-editmain],[data-editdaily],[data-pday],[data-pmon],[data-qa],[data-tab],[data-go],[data-room],[data-day],[data-daily],[data-ex],[data-act],[data-chk],[data-cnt],[data-att],[data-step],[data-one],[data-grow],[data-cal],[data-outfit],[data-buy],[data-usepet],[data-delsave],[data-delframe]');
   if (!t) return;
   const d = t.dataset;
+  if (d.goplace) { room.force = { id: d.goplace, until: Date.now() + 60 * 60000 }; return render(); }
   if (d.editdaily !== undefined) return openDaily(d.editdaily);
   if (d.editrep !== undefined) return openRep(d.editrep);
   if (d.editmain !== undefined) return openMain(d.editmain);

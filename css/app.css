@@ -369,3 +369,15 @@ textarea.txt { border: 0; box-shadow: 0 0 0 2px #e3b6c4; padding: 8px; backgroun
 .dbtns.yday .qa { background: #f4f0f2; }
 .oldbk summary { cursor: pointer; text-align: left; font-size: 12px; }
 .oldbk[open] summary { margin-bottom: 6px; }
+/* 명예의 전당 */
+.room .fi { position: absolute; width: 8.6%; transform: translate(-50%, -100%); z-index: 2; cursor: pointer; }
+.room .fi img { width: 100%; display: block; filter: drop-shadow(0 2px 0 rgba(90, 50, 40, .25)); }
+.room .fi.lock img { filter: brightness(0) opacity(.16); }
+.room .fi b { position: absolute; right: -14%; top: -8%; background: #d9466f; color: #fff; font-size: 8px; font-weight: normal; padding: 0 3px; line-height: 12px; }
+.room .ff { position: absolute; object-fit: cover; z-index: 2; image-rendering: pixelated; }
+.room .fplant { position: absolute; left: 90.9%; top: 63.2%; width: 12%; transform: translate(-50%, -100%); z-index: 2; cursor: pointer; }
+.room .fplant img { width: 100%; display: block; }
+/* 장소 이동 버튼 */
+.goplace { display: flex; gap: 3px; margin-top: 6px; overflow-x: auto; scrollbar-width: none; }
+.goplace button { flex: 1 0 auto; padding: 5px 7px; font: inherit; font-size: 11px; background: #fff; color: #777; border: 2px solid #ddd; white-space: nowrap; display: inline-flex; align-items: center; gap: 2px; }
+.goplace button.on { border-color: #d9466f; background: #fde7ee; color: #b3305a; }
