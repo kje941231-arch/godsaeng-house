@@ -261,6 +261,8 @@ export function todayHearts() {
   }
   if (S.savings.some(v => v.day === t)) pts.living += 2;
   const out = {}; for (const k in pts) out[k] = Math.min(5, Math.round(pts[k] / HEART_GOAL[k] * 5));
+  // 매력: 경락(2점)은 3칸까지, 오늘 옷을 갈아입으면 +2칸
+  out.powder = Math.min(5, Math.min(3, Math.round(pts.powder / HEART_GOAL.powder * 3)) + (S.dressDay === t ? 2 : 0));
   return out;
 }
 

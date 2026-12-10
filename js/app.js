@@ -857,7 +857,7 @@ function quickCloset() {
   m.querySelector('.winbar span').textContent = '옷장';
   m.addEventListener('click', e => {
     const b = e.target.closest('[data-qoutfit]'); if (!b) return;
-    st().outfits = { ...(st().outfits || {}), [sl]: b.dataset.qoutfit }; St.save();
+    st().outfits = { ...(st().outfits || {}), [sl]: b.dataset.qoutfit }; st().dressDay = St.today(); St.save();
     m.remove(); render(); setTimeout(() => room.cheer(['어때? 잘 어울려?', '오늘은 이거다!', '변신 완료!', '거울 보고 올게'][Math.floor(Math.random() * 4)]), 80);
   });
 }
@@ -901,7 +901,7 @@ function renderSettings() {
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       매일 밤 10시에 ntfy 앱으로 '오늘 정리할 시간' 알림이 와요. 알림을 누르면 갓생 하우스가 열려요. 안 오면 ntfy 앱에서 구독이 켜져 있는지, 휴대폰 설정에서 ntfy 알림이 허용돼 있는지 확인해 주세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-28 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-29 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------
@@ -1010,7 +1010,7 @@ document.addEventListener('click', e => {
   if (d.cal) { calMonth = d.cal; return render(); }
   if (d.qcloset) return quickCloset();
   if (d.cslot) { closetSlot = d.cslot; return render(); }
-  if (d.outfit) { const sl = closetSlot || outfitSlot(); st().outfits = { ...(st().outfits || {}), [sl]: d.outfit }; St.save(); toast(`${D.OUTFIT_SLOTS.find(x => x[0] === sl)[1]} 옷을 바꿨어요`); return render(); }
+  if (d.outfit) { const sl = closetSlot || outfitSlot(); st().outfits = { ...(st().outfits || {}), [sl]: d.outfit }; st().dressDay = St.today(); St.save(); toast(`${D.OUTFIT_SLOTS.find(x => x[0] === sl)[1]} 옷을 바꿨어요`); return render(); }
   if (d.usepet) { st().pet = d.usepet; St.save(); return render(); }
   if (d.buy) {
     const it = D.SHOP.find(s => s.id === d.buy);
