@@ -15,7 +15,7 @@ let roomId = 'home';
 const place = () => D.PLACES.find(p => p.id === roomId) || D.PLACES[0];
 const floor = () => ({ ...D.FLOOR, top: place().floorTop });
 const outfitSlot = () => roomId === 'home' && D.isDark(new Date().getHours()) ? 'night' : roomId;
-const outfitOf = slot => (st().outfits || {})[slot] || (slot === 'home' && st().outfit) || D.PLACE_OUTFIT[slot];
+const outfitOf = slot => (st().outfits || {})[slot] || st().outfit || D.PLACE_OUTFIT[slot];
 const curOutfit = () => D.OUTFITS.find(o => o.id === outfitOf(outfitSlot())) || D.OUTFITS[0];
 let closetSlot = null;
 const placeImg = p => (p.night && D.isDark(new Date().getHours())) ? p.night : p.img;
@@ -846,7 +846,12 @@ function pixelize(file) {
 }
 function importBackup(file) {
   file.text().then(txt => {
-    try { St.replaceState(JSON.parse(txt)); toast('백업을 불러왔어요'); render(); }
+    try {
+      const j = JSON.parse(txt);
+      // 일정만 담긴 파일이면 지금 기록은 그대로 두고 일정만 합친다
+      if (j.gshPlans) { const have = new Set(st().plans.map(p => p.id)); const add = j.gshPlans.filter(p => !have.has(p.id)); st().plans.push(...add); St.save(); toast(`일정 ${add.length}개를 합쳤어요`); return render(); }
+      St.replaceState(j); toast('백업을 불러왔어요'); render();
+    }
     catch (e) { toast('백업 파일을 읽지 못했어요'); }
   });
 }
