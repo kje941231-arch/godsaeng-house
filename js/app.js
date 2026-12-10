@@ -629,8 +629,10 @@ function renderQuests() {
     h += `<details class="q" ${ms.open ? 'open' : ''} data-q="${q.id}"><summary><span class="grow">${ms.done ? pix('trophy') + ' ' : ''}${esc(q.name)} <span class="muted">· ${roomName(q.room)} · ${q.goal}</span></span><span class="pill">${doneSteps}/${q.steps.length}</span></summary>`;
     for (const s of q.steps) {
       const ss = St.stepState(q.id, s.id), open = St.stepUnlocked(q, s);
-      h += `<div class="step ${open ? '' : 'locked'}"><div class="t"><span class="grow">${ss.done ? '✅' : '▫️'} ${esc(s.name)}</span>
-        <input type="date" class="date" value="${ss.due || ''}" data-due="${q.id}|${s.id}"></div>`;
+      const sn = ss.due ? St.dayDiff(St.today(), ss.due) : 0;
+      const sd = ss.due && !ss.done ? `<span class="muted cmeta"><b class="${sn <= 7 ? 'hot' : ''}">${dday(sn)}</b> ${ss.due.slice(5).replace('-', '/')}</span>` : '';
+      h += `<div class="step ${open ? '' : 'locked'}"><div class="t"><span class="grow">${ss.done ? '✅' : '▫️'} ${esc(s.name)} ${sd}</span>
+        <label class="btn line movebtn">${ss.due ? '날짜' : '날짜 +'}<input type="date" value="${ss.due || ''}" data-due="${q.id}|${s.id}"></label></div>`;
       for (const [i, c] of (s.checks || []).entries()) {
         const on = !!ss.checks[i], cd = (ss.cdue || {})[i] || '', cn = cd ? St.dayDiff(St.today(), cd) : 0;
         const dtxt = cd && !on ? ` <b class="${cn <= 7 ? 'hot' : ''}">${dday(cn)}</b> ${cd.slice(5).replace('-', '/')}` : '';
@@ -928,7 +930,7 @@ function renderSettings() {
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       매일 밤 10시에 ntfy 앱으로 '오늘 정리할 시간' 알림이 와요. 알림을 누르면 갓생 하우스가 열려요. 안 오면 ntfy 앱에서 구독이 켜져 있는지, 휴대폰 설정에서 ntfy 알림이 허용돼 있는지 확인해 주세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-37 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-38 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------
@@ -1072,7 +1074,7 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.cdue) { const [qid, sid, i] = t.dataset.cdue.split('|'); const ss = St.stepState(qid, sid); ss.cdue = { ...(ss.cdue || {}), [i]: t.value }; if (!t.value) delete ss.cdue[i]; keepOpen(qid); St.save(); render(); }
   if (t.dataset.onedue) { const o = st().oneoffs.find(x => x.id === t.dataset.onedue); if (o) { o.due = t.value; St.save(); render(); } }
-  if (t.dataset.due) { const [qid, sid] = t.dataset.due.split('|'); St.stepState(qid, sid).due = t.value; St.save(); }
+  if (t.dataset.due) { const [qid, sid] = t.dataset.due.split('|'); St.stepState(qid, sid).due = t.value; keepOpen(qid); St.save(); render(); }
   if (t.id === 'frameIn' && t.files[0]) pixelize(t.files[0]);
   if (t.id === 'importIn' && t.files[0]) importBackup(t.files[0]);
 });
