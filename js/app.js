@@ -514,7 +514,11 @@ function upcomingCard() {
   const t = St.today(), list = [];
   for (const q of D.MAIN) {
     if (St.mainState(q.id).done) continue;
-    for (const s of q.steps) { const ss = St.stepState(q.id, s.id); if (!ss.done && ss.due) list.push({ day: ss.due, name: s.name, sub: q.name, go: 'quests' }); }
+    for (const s of q.steps) {
+      const ss = St.stepState(q.id, s.id); if (ss.done) continue;
+      if (ss.due) list.push({ day: ss.due, name: s.name, sub: q.name, go: 'quests' });
+      for (const [i, c] of (s.checks || []).entries()) { const cd = (ss.cdue || {})[i]; if (cd && !ss.checks[i]) list.push({ day: cd, name: c, sub: `${q.name} · ${s.name}`, go: 'quests', near: true }); }
+    }
   }
   for (const o of st().oneoffs || []) if (!o.done && o.due) list.push({ day: o.due, name: o.name, sub: '단발 퀘스트', go: 'quests', near: true });
   const by = (a, b) => a.day.localeCompare(b.day); list.sort(by);
@@ -628,8 +632,9 @@ function renderQuests() {
       h += `<div class="step ${open ? '' : 'locked'}"><div class="t"><span class="grow">${ss.done ? '✅' : '▫️'} ${esc(s.name)}</span>
         <input type="date" class="date" value="${ss.due || ''}" data-due="${q.id}|${s.id}"></div>`;
       for (const [i, c] of (s.checks || []).entries()) {
-        const on = !!ss.checks[i];
-        h += `<div class="mini ${on ? 'done' : ''}" data-chk="${q.id}|${s.id}|${i}"><div class="box">${on ? pix('check', 2) : ''}</div><span class="grow">${esc(c)}</span><span class="muted">20XP</span></div>`;
+        const on = !!ss.checks[i], cd = (ss.cdue || {})[i] || '', cn = cd ? St.dayDiff(St.today(), cd) : 0;
+        const dtxt = cd && !on ? ` <b class="${cn <= 7 ? 'hot' : ''}">${dday(cn)}</b> ${cd.slice(5).replace('-', '/')}` : '';
+        h += `<div class="onerow"><div class="mini grow ${on ? 'done' : ''}" data-chk="${q.id}|${s.id}|${i}"><div class="box">${on ? pix('check', 2) : ''}</div><span class="grow">${esc(c)}</span><span class="muted cmeta">20XP${dtxt}</span></div>${on ? '' : `<label class="btn line movebtn">${cd ? '날짜' : '날짜 +'}<input type="date" data-cdue="${q.id}|${s.id}|${i}" value="${cd}"></label>`}</div>`;
       }
       if (s.counter) h += `<div class="counter"><span class="grow">${esc(s.counter.label)} ${ss.count}/${s.counter.target}${s.counter.attempt ? ' · 도전마다 30XP' : ''}</span><button data-cnt="${q.id}|${s.id}|-1">−</button><button data-cnt="${q.id}|${s.id}|1">+</button></div>`;
       if (s.attempt) h += `<div class="counter"><span class="grow">도전 ${ss.attempts}회 · 도전마다 30XP</span><button data-att="${q.id}|${s.id}|-1">−</button><button data-att="${q.id}|${s.id}|1">+</button></div>`;
@@ -923,7 +928,7 @@ function renderSettings() {
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       매일 밤 10시에 ntfy 앱으로 '오늘 정리할 시간' 알림이 와요. 알림을 누르면 갓생 하우스가 열려요. 안 오면 ntfy 앱에서 구독이 켜져 있는지, 휴대폰 설정에서 ntfy 알림이 허용돼 있는지 확인해 주세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-36 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-37 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------
@@ -1065,6 +1070,7 @@ function keepOpen(qid) { for (const q of D.MAIN) St.mainState(q.id).open = q.id 
 document.addEventListener('toggle', e => { const q = e.target.closest?.('details[data-q]'); if (q) { St.mainState(q.dataset.q).open = q.open; St.save(); } }, true);
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.dataset.cdue) { const [qid, sid, i] = t.dataset.cdue.split('|'); const ss = St.stepState(qid, sid); ss.cdue = { ...(ss.cdue || {}), [i]: t.value }; if (!t.value) delete ss.cdue[i]; keepOpen(qid); St.save(); render(); }
   if (t.dataset.onedue) { const o = st().oneoffs.find(x => x.id === t.dataset.onedue); if (o) { o.due = t.value; St.save(); render(); } }
   if (t.dataset.due) { const [qid, sid] = t.dataset.due.split('|'); St.stepState(qid, sid).due = t.value; St.save(); }
   if (t.id === 'frameIn' && t.files[0]) pixelize(t.files[0]);

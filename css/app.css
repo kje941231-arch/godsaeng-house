@@ -417,3 +417,5 @@ textarea.txt { border: 0; box-shadow: 0 0 0 2px #e3b6c4; padding: 8px; backgroun
 .onerow .check { min-width: 0; }
 .onerow .meta b.hot { color: var(--pink-d); }
 .mini:has([data-undoone]) { display: flex; align-items: center; gap: 4px; }
+.cmeta b.hot { color: var(--pink-d); }
+.onerow .mini { min-width: 0; }
