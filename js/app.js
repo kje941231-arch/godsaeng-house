@@ -997,4 +997,6 @@ useMains();
 room.build();
 render();
 checkTimer(); if (st().timer) openTimer();
+// 저장 공간이 부족해도 크롬이 이 앱 기록을 임의로 지우지 않게 요청
+navigator.storage?.persist?.();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
