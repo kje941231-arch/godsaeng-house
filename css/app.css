@@ -402,3 +402,13 @@ textarea.txt { border: 0; box-shadow: 0 0 0 2px #e3b6c4; padding: 8px; backgroun
 .droom .rname.rcloset { left: auto; right: 6px; }
 .qcloset { max-height: 56vh; overflow-y: auto; }
 .modal { z-index: 2000; }
+/* 다가오는 일 */
+.upcoming .kicker { font-size: 11px; color: var(--pink-ink); letter-spacing: .5px; }
+.uprow { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; border-top: 2px dashed var(--edge); padding: 7px 2px; text-align: left; color: var(--ink); font: inherit; cursor: pointer; }
+.upcoming .row + .uprow { border-top: 0; }
+.uprow .dd { font-family: "Galmuri14", sans-serif; font-size: 14px; min-width: 52px; color: var(--sub); }
+.uprow .dd.mid { color: var(--lav-d); }
+.uprow .dd.soon, .uprow .dd.over { color: var(--pink-d); }
+.uprow .grow { display: flex; flex-direction: column; min-width: 0; }
+.uprow .upname { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uprow small { font-size: 11px; color: var(--sub); }

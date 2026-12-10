@@ -326,6 +326,7 @@ function renderHome() {
   if (si.canRestYesterday) h += `<div class="sec"><div class="banner warn"><span class="grow">어제 3개를 못 채웠어요. 휴식권으로 메울까요?</span><button class="btn soft" data-act="rest">휴식권 쓰기</button></div></div>`;
   h += statusScreen(si);
   h += isNight() ? nightCard() : focusCard();
+  h += upcomingCard();
   app.innerHTML = h;
   $('#roomSlot').appendChild(room.el);
   room.draw();
@@ -507,6 +508,22 @@ function focusCard() {
     ${f.id === 'pf' ? paceLine() : ''}
     <div class="row" style="margin-top:8px">${btn}<button class="btn line" data-act="focusNext">다른 거</button></div>
   </div></div>`;
+}
+// ---------- 다가오는 일: 목표 단계 마감 + 일정, 날짜 가까운 순 ----------
+function upcomingCard() {
+  const t = St.today(), list = [];
+  for (const q of D.MAIN) {
+    if (St.mainState(q.id).done) continue;
+    for (const s of q.steps) { const ss = St.stepState(q.id, s.id); if (!ss.done && ss.due) list.push({ day: ss.due, name: s.name, sub: q.name, go: 'quests' }); }
+  }
+  for (const p of st().plans || []) { const end = p.end || p.day; if (end >= t && St.dayDiff(t, p.day) <= 30) list.push({ day: p.day < t ? t : p.day, name: p.title || p.name || '일정', sub: '일정', go: 'plan' }); }
+  const by = (a, b) => a.day.localeCompare(b.day); list.sort(by);
+  // 일정은 2주 안의 3개까지, 목표 마감은 가장 가까운 2개는 꼭 보이게
+  const top = [...list.filter(x => x.go === 'plan' && St.dayDiff(t, x.day) <= 14).slice(0, 3), ...list.filter(x => x.go === 'quests').slice(0, 2)].sort(by);
+  if (!top.length) return '';
+  const row = it => { const n = St.dayDiff(t, it.day); const cls = n < 0 ? 'over' : n <= 7 ? 'soon' : n <= 30 ? 'mid' : '';
+    return `<button class="uprow" data-go="${it.go}"><b class="dd ${cls}">${dday(n)}</b><span class="grow"><span class="upname">${esc(it.name)}</span><small>${esc(it.sub)} · ${it.day.slice(5).replace('-', '/')}</small></span></button>`; };
+  return `<div class="sec"><div class="card upcoming"><div class="row"><span class="kicker">다가오는 일</span></div>${top.map(row).join('')}</div></div>`;
 }
 function nightCard() {
   const t = St.today(), cnt = St.dailyCount(t), f = St.focusToday(), fd = St.focusDoneToday(f);
@@ -901,7 +918,7 @@ function renderSettings() {
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       매일 밤 10시에 ntfy 앱으로 '오늘 정리할 시간' 알림이 와요. 알림을 누르면 갓생 하우스가 열려요. 안 오면 ntfy 앱에서 구독이 켜져 있는지, 휴대폰 설정에서 ntfy 알림이 허용돼 있는지 확인해 주세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-33 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-34 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------
