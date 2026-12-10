@@ -394,3 +394,7 @@ textarea.txt { border: 0; box-shadow: 0 0 0 2px #e3b6c4; padding: 8px; backgroun
 .avatar { cursor: pointer; }
 .bubble { white-space: normal; width: max-content; max-width: 62%; text-align: center; line-height: 1.4; padding: 2px 7px; word-break: keep-all; }
 .room .bubble { transform: translateX(-50%); }
+/* 크리스마스 트리: 밤에는 불빛이 반짝인다 */
+.xtree { cursor: pointer; }
+.xtree.night img { animation: twinkle 1.6s steps(2) infinite; }
+@keyframes twinkle { 0%, 100% { filter: brightness(1) drop-shadow(0 0 3px #ffd86b); } 50% { filter: brightness(1.18) drop-shadow(0 0 6px #ffe9a8); } }
