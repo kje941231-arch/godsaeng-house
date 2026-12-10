@@ -656,7 +656,7 @@ function renderSettings() {
     <p class="muted" style="margin-top:0">기록은 이 휴대폰 브라우저에만 저장돼요. 브라우저 데이터를 지우거나 휴대폰을 바꾸기 전에 꼭 백업하세요.</p>
     <div class="muted">마지막 백업: ${st().lastBackup || '아직 없음'}</div>
     <div class="row" style="margin-top:10px"><button class="btn" data-act="export">백업 파일 내보내기</button>
-    <label class="btn line">불러오기<input type="file" accept="application/json" id="importIn" hidden></label></div></div></div>
+    <label class="btn line">불러오기<input type="file" id="importIn" hidden></label></div><button class="btn line" data-act="pastePlans" style="margin-top:8px">일정 붙여넣기</button></div></div>
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
       앱이 직접 알림을 보내지 않아요. 갤럭시 <b>설정 → 모드 및 루틴 → 루틴</b>에서 '밤 11시'가 되면 '앱 열기 → 갓생 하우스'를 실행하도록 만들거나, 시계 앱 알람 이름을 '갓생 하우스 체크'로 맞춰 두세요.</div></div>
@@ -823,6 +823,7 @@ function act(a) {
   }
   if (a === 'petPick') return choosePet(false);
   if (a === 'vibe') { st().settings.vibe = !st().settings.vibe; St.save(); return render(); }
+  if (a === 'pastePlans') { const t = prompt('받은 일정 글자를 통째로 붙여넣어 주세요'); if (t) importBackup(t.trim()); return; }
   if (a === 'export') {
     st().lastBackup = t; St.save();
     const blob = new Blob([JSON.stringify(st())], { type: 'application/json' });
@@ -845,7 +846,7 @@ function pixelize(file) {
   img.src = URL.createObjectURL(file);
 }
 function importBackup(file) {
-  file.text().then(txt => {
+  (typeof file === 'string' ? Promise.resolve(file) : file.text()).then(txt => {
     try {
       const j = JSON.parse(txt);
       // 일정만 담긴 파일이면 지금 기록은 그대로 두고 일정만 합친다
