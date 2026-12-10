@@ -354,3 +354,4 @@ details.q[open] > summary { background: var(--panel-pink); }
 .iconpick { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 .iconpick .ip { min-width: 0; padding: 0; }
 .iconpick .ip svg { max-width: 80%; height: auto; }
+textarea.txt { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; line-height: 1.5; }

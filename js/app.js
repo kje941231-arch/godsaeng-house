@@ -552,7 +552,11 @@ function renderQuests() {
       <div class="progress"><i style="width:${Math.min(100, sv / 10000)}%"></i></div>
       <div class="row" style="margin-top:8px"><input class="txt" id="svAmt" inputmode="numeric" placeholder="금액(만 원)" style="width:40%"><input class="txt" id="svMemo" placeholder="메모 (예: 저축, 주식)"><button class="btn" data-act="save">추가</button></div>
       ${st().savings.filter(s => St.monthId(s.day) === mo).map((s, i) => `<div class="mini"><span class="grow">${s.day.slice(5)} · ${esc(s.memo || '')}</span><b>${won(s.amt)}원</b><button class="muted" data-delsave="${st().savings.indexOf(s)}">✕</button></div>`).join('')}
-    </div></div>`;
+    </div>
+    ${(st().reps || []).map(r => { const n = St.findEvents(e => e.k === 'rep' && e.ref === r.id && repIn(r, e.day)).length; return `<div class="card"><div class="row"><div class="grow" data-editrep="${r.id}" style="cursor:pointer"><b>${pix(r.icon || 'star')} ${esc(r.name)}</b><div class="muted">${r.per === 'week' ? '이번 주' : '이번 달'} ${n}/${r.target} · 한 번에 ${r.xp}XP · 수정 ›</div></div>
+      <button class="btn line" data-rep="${r.id}|-1" ${n ? '' : 'disabled'}>−</button><button class="btn" data-rep="${r.id}|1">+1</button></div>
+      <div class="progress"><i style="width:${Math.min(100, n / r.target * 100)}%"></i></div></div>`; }).join('')}
+    <button class="btn line" data-editrep="" style="width:100%">+ 주간·월간 퀘스트 추가</button></div>`;
 
   h += `<div class="h">메인 퀘스트</div><div class="sec">`;
   for (const q of D.MAIN) {
@@ -572,8 +576,10 @@ function renderQuests() {
       if (open) h += `<div style="margin-top:6px"><button class="btn ${ss.done ? 'line' : 'soft'}" data-step="${q.id}|${s.id}">${ss.done ? '완료 취소' : s.final ? `${q.name} 달성! (+500XP)` : '단계 완료 (+200XP)'}</button></div>`;
       h += `</div>`;
     }
+    if (q.custom) h += `<div style="margin-top:6px"><button class="btn line" data-editmain="${q.id}">이 퀘스트 수정</button></div>`;
     h += `</details>`;
   }
+  h += `<button class="btn line" data-editmain="" style="width:100%;margin-top:8px">+ 메인 퀘스트 추가</button>`;
   const lastW = st().weights[st().weights.length - 1];
   const start = st().weights[0]?.kg;
   const prog = start && lastW ? Math.max(0, Math.min(100, (start - lastW.kg) / (start - D.WEIGHT_GOAL) * 100)) : 0;
@@ -623,6 +629,76 @@ function openDaily(id) {
       if (D.DAILY.length <= D.DAILY_GOAL) return toast(`일일 퀘스트는 ${D.DAILY_GOAL}개 이상 있어야 해요`);
       if (!confirm(`'${q.name}' 퀘스트를 지울까요? 지난 기록은 남아요`)) return;
       D.DAILY.splice(D.DAILY.indexOf(q), 1); saveDaily(); m.remove(); render();
+    }
+  });
+}
+
+// ---------- 주간·월간 퀘스트 ----------
+const repIn = (r, day) => r.per === 'week' ? St.weekId(day) === St.weekId(St.today()) : St.monthId(day) === St.monthId(St.today());
+const REP_XP = [[20, '쉬움 20XP'], [40, '보통 40XP'], [60, '어려움 60XP']];
+function openRep(id) {
+  st().reps = st().reps || [];
+  const r = st().reps.find(x => x.id === id) || { id: 'r' + Date.now(), name: '', per: 'week', target: 1, xp: 40, room: 'living', icon: 'star' };
+  let icon = r.icon || 'star';
+  const opt = (list, cur) => list.map(([v, n]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${n}</option>`).join('');
+  const m = modal(`<h2>${id ? '퀘스트 바꾸기' : '새 주간·월간 퀘스트'}</h2><div class="pform">
+    <input class="txt" id="rpName" placeholder="퀘스트 (예: 블로그 글 쓰기)" value="${esc(r.name)}">
+    <div class="row"><select class="txt" id="rpPer">${opt([['week', '매주'], ['month', '매달']], r.per)}</select><input class="txt" id="rpN" type="number" min="1" max="31" inputmode="numeric" value="${r.target}" style="width:30%"><span class="muted">번</span></div>
+    <div class="muted" style="font-size:11px">아이콘</div>
+    <div class="iconpick">${ICONS.map(i => `<button class="ip ${i === icon ? 'on' : ''}" data-ip="${i}">${pix(i, 3)}</button>`).join('')}</div>
+    <div class="row"><select class="txt" id="rpRoom">${opt(D.STAT_ROOMS.map(x => [x.id, x.stat]), r.room)}</select><select class="txt" id="rpXp">${opt(REP_XP, r.xp)}</select></div>
+    <div class="row"><button class="btn" id="rpSave">저장</button>${id ? '<button class="btn line" id="rpDel">삭제</button>' : ''}</div></div>`);
+  m.addEventListener('click', e => {
+    const ip = e.target.closest('[data-ip]');
+    if (ip) { icon = ip.dataset.ip; m.querySelectorAll('.ip').forEach(b => b.classList.toggle('on', b === ip)); return; }
+    const v = s => m.querySelector(s).value;
+    if (e.target.id === 'rpSave') {
+      const name = v('#rpName').trim(); if (!name) return toast('퀘스트 이름을 적어 주세요');
+      Object.assign(r, { name, per: v('#rpPer'), target: Math.max(1, parseInt(v('#rpN')) || 1), room: v('#rpRoom'), xp: +v('#rpXp'), icon });
+      if (!st().reps.includes(r)) st().reps.push(r);
+      St.save(); m.remove(); toast('저장했어요'); render();
+    }
+    if (e.target.id === 'rpDel') {
+      if (!confirm(`'${r.name}' 퀘스트를 지울까요? 받은 XP는 남아요`)) return;
+      st().reps = st().reps.filter(x => x !== r); St.save(); m.remove(); render();
+    }
+  });
+}
+
+// ---------- 메인 퀘스트 만들기 ----------
+// 단계는 한 줄에 하나. '단계: 할 일, 할 일' 처럼 쓰면 체크리스트가 붙는다. 마지막엔 '달성' 단계가 자동으로 붙는다
+function useMains() { D.MAIN.splice(0, D.MAIN.length, ...D.MAIN.filter(q => !q.custom), ...(st().mains || [])); }
+function openMain(id) {
+  st().mains = st().mains || [];
+  const q = st().mains.find(x => x.id === id) || { id: 'm' + Date.now(), name: '', room: 'work', goal: '', trophy: 'star', custom: true, steps: [] };
+  const lines = q.steps.filter(s => !s.final).map(s => s.name + (s.checks && s.checks.length ? ': ' + s.checks.join(', ') : '')).join('\n');
+  const m = modal(`<h2>${id ? '메인 퀘스트 바꾸기' : '새 메인 퀘스트'}</h2><div class="pform">
+    <input class="txt" id="mqName" placeholder="목표 (예: 운전면허)" value="${esc(q.name)}">
+    <div class="row"><select class="txt" id="mqRoom">${D.STAT_ROOMS.map(x => `<option value="${x.id}" ${x.id === q.room ? 'selected' : ''}>${x.stat}</option>`).join('')}</select><input class="txt" id="mqGoal" placeholder="언제까지 (예: 6월 말)" value="${esc(q.goal)}"></div>
+    <div class="muted" style="font-size:11px;text-align:left">단계를 한 줄에 하나씩 적어요. 단계 뒤에 ':'를 붙이고 할 일을 쉼표로 나누면 체크리스트가 돼요. 마지막 '달성' 단계는 자동으로 붙어요.</div>
+    <textarea class="txt" id="mqSteps" rows="5" placeholder="필기시험: 문제집 사기, 모의고사 3번&#10;기능시험&#10;도로주행">${esc(lines)}</textarea>
+    <div class="row"><button class="btn" id="mqSave">저장</button>${id ? '<button class="btn line" id="mqDel">삭제</button>' : ''}</div></div>`);
+  m.addEventListener('click', e => {
+    const v = s => m.querySelector(s).value;
+    if (e.target.id === 'mqSave') {
+      const name = v('#mqName').trim(); if (!name) return toast('목표 이름을 적어 주세요');
+      const rows = v('#mqSteps').split('\n').map(x => x.trim()).filter(Boolean);
+      if (!rows.length) return toast('단계를 한 줄 이상 적어 주세요');
+      const old = q.steps;
+      const steps = rows.map((row, i) => {
+        const [n, rest] = row.split(/[:：]/); const nm = n.trim();
+        const prev = old.find(s => !s.final && s.name === nm);
+        return { id: prev ? prev.id : `s${Date.now()}${i}`, name: nm, checks: rest ? rest.split(',').map(x => x.trim()).filter(Boolean) : [] };
+      });
+      steps.push(old.find(s => s.final) || { id: 'done', name: `${name} 달성`, final: true });
+      steps[steps.length - 1].name = `${name} 달성`;
+      Object.assign(q, { name, room: v('#mqRoom'), goal: v('#mqGoal').trim(), steps });
+      if (!st().mains.includes(q)) st().mains.push(q);
+      St.save(); useMains(); m.remove(); toast('저장했어요'); render();
+    }
+    if (e.target.id === 'mqDel') {
+      if (!confirm(`'${q.name}' 퀘스트를 지울까요? 받은 XP는 남아요`)) return;
+      st().mains = st().mains.filter(x => x !== q); St.save(); useMains(); m.remove(); render();
     }
   });
 }
@@ -709,10 +785,17 @@ function render() {
 
 // ---------- 동작 ----------
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-editdaily],[data-pday],[data-pmon],[data-qa],[data-tab],[data-go],[data-room],[data-day],[data-daily],[data-ex],[data-act],[data-chk],[data-cnt],[data-att],[data-step],[data-one],[data-grow],[data-cal],[data-outfit],[data-buy],[data-usepet],[data-delsave],[data-delframe]');
+  const t = e.target.closest('[data-editrep],[data-rep],[data-editmain],[data-editdaily],[data-pday],[data-pmon],[data-qa],[data-tab],[data-go],[data-room],[data-day],[data-daily],[data-ex],[data-act],[data-chk],[data-cnt],[data-att],[data-step],[data-one],[data-grow],[data-cal],[data-outfit],[data-buy],[data-usepet],[data-delsave],[data-delframe]');
   if (!t) return;
   const d = t.dataset;
   if (d.editdaily !== undefined) return openDaily(d.editdaily);
+  if (d.editrep !== undefined) return openRep(d.editrep);
+  if (d.editmain !== undefined) return openMain(d.editmain);
+  if (d.rep) {
+    const [id, n] = d.rep.split('|'); const r = st().reps.find(x => x.id === id); const t = St.today();
+    if (+n > 0) { St.addEvent({ k: 'rep', ref: id, day: t, xp: r.xp, room: r.room, pct: 100 }); render(); return afterReward(r.xp); }
+    const ev = St.findEvents(e => e.k === 'rep' && e.ref === id && repIn(r, e.day)).pop(); if (ev) St.removeEvents(e => e.id === ev.id); return render();
+  }
   if (d.tab || d.go) { tab = d.tab || d.go; window.scrollTo(0, 0); return render(); }
   if (d.room) { if (roomId !== d.room) { roomId = d.room; room.shower = false; const [x, y] = room.free(114, 210); room.pos = { x, y }; room.place(true); } return render(); }
   if (d.day) { dayView = d.day; return render(); }
@@ -899,6 +982,7 @@ function importBackup(file) {
 D.PLACES.forEach(p => [p.img, p.night].filter(Boolean).forEach(u => { new Image().src = u; }));
 // 내가 고친 일일 퀘스트가 있으면 기본 목록 대신 쓴다
 if (st().daily) D.DAILY.splice(0, D.DAILY.length, ...st().daily);
+useMains();
 room.build();
 render();
 checkTimer(); if (st().timer) openTimer();
