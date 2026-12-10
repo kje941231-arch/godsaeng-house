@@ -762,7 +762,7 @@ function growShop() {
   }).join('')}</div>`;
   return `<div class="card row"><span class="grow">LV.${lv} · ${pix('coin')} ${won(c)}</span><button class="btn line" data-act="petPick" ${st().pets.length < 1 + ['pet2', 'pet3'].filter(St.owns).length ? '' : 'disabled'}>새 펫 맞이하기</button></div>
     ${st().pets.length > 1 ? `<div class="card"><b>함께 다닐 펫</b><div class="row" style="margin-top:6px">${st().pets.map(id => { const p = D.PETS.find(x => x.id === id); return `<button class="btn ${st().pet === id ? '' : 'line'}" data-usepet="${id}">${p.name}</button>`; }).join('')}</div></div>` : ''}
-    ${group('액세서리', D.SHOP.filter(s => s.kind === 'acc'))}${group('가구·생활용품', D.SHOP.filter(s => s.kind === 'furn'))}${group('펫', D.SHOP.filter(s => s.kind === 'pet'))}`;
+    ${group('액세서리', D.SHOP.filter(s => s.kind === 'acc' && s.img))}${group('펫', D.SHOP.filter(s => s.kind === 'pet'))}`;
 }
 function growWork() {
   return `<div class="card"><b>내 작업 액자</b><p class="muted">포트폴리오 작업이나 유튜브 썸네일을 고르면 픽셀로 바뀌어 작업방 코르크 보드에 꽂혀요. 보드에는 최근 6개가 보여요.</p>
@@ -779,8 +779,8 @@ function renderSettings() {
     <label class="btn line">불러오기<input type="file" id="importIn" hidden></label></div><button class="btn line" data-act="pastePlans" style="margin-top:8px">일정 붙여넣기</button></div></div>
     <div class="h">진동</div><div class="sec"><div class="card row"><span class="grow">체크할 때 짧게 진동</span><button class="btn ${st().settings.vibe ? '' : 'line'}" data-act="vibe">${st().settings.vibe ? '켜짐' : '꺼짐'}</button></div></div>
     <div class="h">알림 설정 방법</div><div class="sec"><div class="card muted">
-      앱이 직접 알림을 보내지 않아요. 갤럭시 <b>설정 → 모드 및 루틴 → 루틴</b>에서 '밤 11시'가 되면 '앱 열기 → 갓생 하우스'를 실행하도록 만들거나, 시계 앱 알람 이름을 '갓생 하우스 체크'로 맞춰 두세요.</div></div>
-    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-5 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
+      매일 밤 10시에 ntfy 앱으로 '오늘 정리할 시간' 알림이 와요. 알림을 누르면 갓생 하우스가 열려요. 안 오면 ntfy 앱에서 구독이 켜져 있는지, 휴대폰 설정에서 ntfy 알림이 허용돼 있는지 확인해 주세요.</div></div>
+    <div class="h">정보</div><div class="sec"><div class="card muted">앱 버전 12/10-6 · 시작일 ${st().start} · 누적 ${won(St.totalXp())}XP</div></div>`;
 }
 
 // ---------- 그리기 ----------
